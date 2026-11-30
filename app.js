@@ -3124,7 +3124,7 @@
   function openNotebookOptions(event){
     const menu=$('moreMenu'),n=notebook();if(!n)return;
     const selected=['select','area'].includes(state.tool)&&!imageCropSession&&page()?.items[state.selected];
-    for(const action of ['editText','copy','cut','makeCard','moveSelection','copySelectionTo']){
+    for(const action of ['editText','copy','copyImage','cut','makeCard','moveSelection','copySelectionTo']){
       menu.querySelector(`[data-action="${action}"]`).hidden=!selected||(action==='editText'&&(selected.type!=='text'||activeGroup()));
     }
     const linkable=editableSelection();
@@ -3184,8 +3184,10 @@
       case 'scroll': setTool('pan');toast('Drag to scroll between notebook pages. Tap Pen to write.');break;
       case 'editText': editSelectedText();break;
       case 'copy': window.WindsClipboard.copy();break;
+      case 'copyImage': window.WindsClipboard.copyImage();break;
       case 'cut': window.WindsClipboard.copy(true);break;
       case 'paste': window.WindsClipboard.paste();break;
+      case 'insertFile': window.WindsClipboard.chooseFile();break;
       case 'pasteInternal': window.WindsClipboard.paste(true);break;
       case 'makeCard': composeStudyCard();break;
       case 'studyCards': window.WindsCards.open();break;
