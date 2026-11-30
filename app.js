@@ -3532,6 +3532,7 @@
     $('goLibrary').onclick=goLibrary;
     $('notebookTitle').addEventListener('change',e=>{const n=notebook();if(n)setNotebookTitle(n,e.target.value);});
     $('undoBtn').onclick=undo;$('redoBtn').onclick=redo;
+    $('pasteToolbar').onclick=()=>{closeMenus();void window.WindsClipboard.paste();};
     $('exportBtn').onclick=e=>{e.stopPropagation();toggleMenu('exportBtn','exportMenu');};
     $('moreOptionsBtn').onclick=openNotebookOptions;
     $('paperStyleBtn').onclick=e=>{e.stopPropagation();toggleMenu('paperStyleBtn','paperMenu');};
