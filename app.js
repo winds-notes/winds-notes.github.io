@@ -1988,7 +1988,7 @@
       const pad=Math.max(7,item.tool==='artist'?CREATIVE.artistBoundsPadding(item):item.size*(item.tool==='highlighter'?3:1));
       return {x:minX-pad,y:minY-pad,w:maxX-minX+2*pad,h:maxY-minY+2*pad};
     }
-    if(item.type==='text')return{x:item.x,y:item.y,w:item.w||480,h:textGeometry(item).h};
+    if(item.type==='text'){const geometry=textGeometry(item);return{x:item.x,y:item.y,w:geometry.w||item.w||480,h:geometry.h};}
     if(item.type==='sticker')return{x:item.x,y:item.y,w:item.size||78,h:item.size||78};
     const x=Math.min(item.x,item.x+item.w),y=Math.min(item.y,item.y+item.h);return{x,y,w:Math.abs(item.w),h:Math.abs(item.h)};
   }
@@ -2034,6 +2034,10 @@
     for(const id of ['copySelected','cutSelected','selectionMore'])$(id).hidden=!show;
     $('pasteSelection').hidden=!show&&!copied;
     $('pasteSelection').title=copied?'Paste copied selection on this page':'Paste from clipboard';
+    const note=show&&!group&&Boolean(item.stickyNote);
+    $('editSelectedNote').hidden=$('foldSelectedNote').hidden=!note;
+    $('foldSelectedNote').textContent=note&&item.stickyNote.collapsed?'Unfold':'Fold';
+    if(note)$('foldSelectedNote').setAttribute('aria-label',item.stickyNote.collapsed?'Unfold sticky note':'Fold sticky note');
     $('clearAreaSelection').hidden=!show||!group;
     $('removeSelected').hidden=!show;
     $('selectionPrecision').hidden=!precision;
@@ -2758,6 +2762,10 @@
   }
   function eraseAt(x,y){const d=state.drag;if(!d||d.kind!=='erase')return;if(!d.previewStarted){d.previewStarted=true;eraserPreview?.begin(d,eraserPreviewKey());}const last=d.points.at(-1);if(!last||Math.hypot(x-last.x,y-last.y)>1){if(d.points.length>=2048)d.points=d.points.filter((_,i)=>i%2===0);d.points.push({x,y});eraserPreview?.add(d,{x,y});}queueInteractionOverlay();}
   function beginText(x,y,idx=-1){
+    if(page()?.items[idx]?.stickyNote){
+      const scope=clipboardContext(),item=page().items[idx];
+      setTimeout(()=>{if(clipboardMatches(scope)&&page().items.includes(item)&&!state.drag&&!state.pinch){setTool('select');state.selected=page().items.indexOf(item);editSelectedText();}},0);return;
+    }
     const existing=idx>=0?page().items[idx]:null;
     const item=existing?clone(existing):{id:uid(),type:'text',x,y,w:Math.min(500,W-x-28),...textDefaults(),color:state.color,text:''};
     const editor=$('inlineTextEditor'),rect=$('pageCanvas').getBoundingClientRect(),scale=displayedPageScale(rect);
@@ -3125,8 +3133,11 @@
     const menu=$('moreMenu'),n=notebook();if(!n)return;
     const selected=['select','area'].includes(state.tool)&&!imageCropSession&&page()?.items[state.selected];
     for(const action of ['editText','copy','copyImage','cut','makeCard','moveSelection','copySelectionTo']){
-      menu.querySelector(`[data-action="${action}"]`).hidden=!selected||(action==='editText'&&(selected.type!=='text'||activeGroup()));
+      menu.querySelector(`[data-action="${action}"]`).hidden=!selected||(action==='editText'&&(selected.type!=='text'||selected.stickyNote||activeGroup()));
     }
+    for(const action of ['editNote','foldNote'])menu.querySelector(`[data-action="${action}"]`).hidden=!selected?.stickyNote||Boolean(activeGroup());
+    menu.querySelector('[data-action="foldNote"]').textContent=selected?.stickyNote?.collapsed?'Unfold sticky note':'Fold sticky note';
+    menu.querySelector('[data-action="pasteInternal"]').disabled=!window.WindsClipboard.hasCopy(workspaceId);
     const linkable=editableSelection();
     menu.querySelector('[data-action="pageLink"]').hidden=!linkable;
     menu.querySelector('[data-action="followLink"]').hidden=!linkable?.pageLink;
@@ -3183,6 +3194,9 @@
       case 'fit': setZoom(1);break;
       case 'scroll': setTool('pan');toast('Drag to scroll between notebook pages. Tap Pen to write.');break;
       case 'editText': editSelectedText();break;
+      case 'stickyNote': void addStickyNote();break;
+      case 'editNote': editSelectedText();break;
+      case 'foldNote': void toggleStickyNote();break;
       case 'copy': window.WindsClipboard.copy();break;
       case 'copyImage': window.WindsClipboard.copyImage();break;
       case 'cut': window.WindsClipboard.copy(true);break;
@@ -3463,7 +3477,10 @@
     paste.onclick=()=>window.WindsClipboard.paste(window.WindsClipboard.hasCopy(workspaceId));
     more.id='selectionMore';more.textContent='⋯';more.title='More selection actions';more.setAttribute('aria-label','More selection actions');more.setAttribute('aria-haspopup','dialog');
     more.onclick=()=>openNotebookOptions({detail:0});
-    $('selectionActions').replaceChildren($('graphControls'),$('vectorControls'),follow,$('copySelected'),$('cutSelected'),paste,more);
+    const editNote=document.createElement('button'),foldNote=document.createElement('button');
+    editNote.id='editSelectedNote';editNote.type=foldNote.type='button';editNote.textContent='Open note';editNote.hidden=true;editNote.onclick=editSelectedText;
+    foldNote.id='foldSelectedNote';foldNote.hidden=true;foldNote.onclick=()=>void toggleStickyNote();
+    $('selectionActions').replaceChildren($('graphControls'),$('vectorControls'),follow,editNote,foldNote,$('copySelected'),$('cutSelected'),paste,more);
   }
   function bind(){
     prepareToolbarActions();
@@ -3533,6 +3550,9 @@
     $('notebookTitle').addEventListener('change',e=>{const n=notebook();if(n)setNotebookTitle(n,e.target.value);});
     $('undoBtn').onclick=undo;$('redoBtn').onclick=redo;
     $('pasteToolbar').onclick=()=>{closeMenus();void window.WindsClipboard.paste();};
+    $('pasteOptionsBtn').onclick=()=>{updatePasteControls();toggleMenu('pasteOptionsBtn','pasteMenu');};
+    $('pasteMenu').onclick=event=>{const button=event.target.closest('[data-paste]');if(!button)return;closeMenus();if(button.dataset.paste==='file')window.WindsClipboard.chooseFile();else void window.WindsClipboard.paste(button.dataset.paste==='internal');};
+    $('stickyNoteBtn').onclick=()=>void addStickyNote();
     $('exportBtn').onclick=e=>{e.stopPropagation();toggleMenu('exportBtn','exportMenu');};
     $('moreOptionsBtn').onclick=openNotebookOptions;
     $('paperStyleBtn').onclick=e=>{e.stopPropagation();toggleMenu('paperStyleBtn','paperMenu');};
@@ -3754,22 +3774,49 @@
     window.addEventListener('pagehide',saveBeforeLeaving);
   }
   function textDefaults(){return state.textStyle?{...state.textStyle}:{size:Math.max(18,Math.min(40,12+state.size*2.4))};}
+  async function addStickyNote(){
+    if(!clipboardEnabled())return;
+    const scope=clipboardContext();closeMenus();
+    try{
+      await clipboardWait(scope);if(!clipboardEnabled())return;
+      if(globalThis.WindsLayers?.canDraw(page())===false)throw Error('Choose an unlocked, visible layer before adding a note.');
+      const rect=$('pageCanvas').getBoundingClientRect(),viewport=$('pageScroller').getBoundingClientRect();
+      const anchor=point({clientX:viewport.left+viewport.width*.5,clientY:viewport.top+viewport.height*.35},rect);
+      const item={id:uid(),type:'text',x:Math.max(16,Math.min(W-276,anchor.x-130)),y:Math.max(16,Math.min(H-280,anchor.y)),w:260,size:18,color:'#51452f',text:'',stickyNote:{color:'yellow',collapsed:true}};
+      window.WindsText.open(item,{...scope,item,version:saveVersion,creating:true});
+    }catch(error){if(clipboardMatches(scope))toast(error.message);}
+  }
+  async function toggleStickyNote(){
+    const scope=clipboardContext(),item=editableSelection();if(!item?.stickyNote)return;
+    try{
+      await clipboardWait(scope);if(editableSelection()!==item||!clipboardEnabled())return;
+      remember();const index=page().items.indexOf(item);page().items[index]={...item,stickyNote:{...item.stickyNote,collapsed:!item.stickyNote.collapsed}};
+      scheduleSave();renderCanvas();renderThumbs();
+    }catch(error){if(clipboardMatches(scope))toast(error.message);}
+  }
   function editSelectedText(){
     if(state.drag||state.pinch||globalThis.WindsText.isOpen())return;
     let id=page()?.items[state.selected]?.id;if(state.editingText){id=state.editingText.item.id;commitText();}
-    const index=page()?.items.findIndex(item=>item.id===id&&item.type==='text');
+    const index=page()?.items.findIndex(item=>item.id===id&&item.type==='text'&&globalThis.WindsLayers?.editable(page(),item)!==false);
     if(!(index>=0)){toast('Use Select to choose a text box, then tap Edit text.');return;}
     composeInkNow();closeMenus();state.selected=index;
     const item=page().items[index];window.WindsText.open(item,{account:workspaceId,book:state.activeId,page:page().id,item,version:saveVersion});
   }
   function applyEditedText(item,scope){
     if(scope.account!==workspaceId||scope.book!==state.activeId||scope.page!==page()?.id)throw Error('The account or page changed. Reopen the text in the intended notebook.');
+    if(scope.creating){
+      if(scope.version!==saveVersion||state.drag||state.pinch||state.editingText||state.pendingInteractions||imageCropSession)throw Error('This page changed. Close the editor and add your note again.');
+      if(globalThis.WindsLayers?.canDraw(page())===false)throw Error('Choose an unlocked, visible layer before adding a note.');
+      const next={...item,id:scope.item.id};globalThis.WindsLayers?.assign(next,page(),true);remember();page().items.push(next);setTool('select');state.selected=page().items.length-1;
+      scheduleSave();renderCanvas();renderThumbs();toast('Note added · use Select to move it, Open note to read it, or Unfold to show it');return;
+    }
     const index=page().items.indexOf(scope.item);if(index<0||scope.version!==saveVersion)throw Error('This notebook changed while editing. Reopen the text to keep its latest content.');
     if(state.drag||state.pinch||state.editingText||state.pendingInteractions||imageCropSession)throw Error('Finish the current interaction before applying text.');
     const next={...scope.item,...item,...window.WindsText.style(item),id:scope.item.id};
     if(JSON.stringify(next)===JSON.stringify(scope.item))return;
-    remember();if(next.text.trim()){page().items[index]=next;state.textStyle=window.WindsText.style(next);state.selected=index;}else{page().items.splice(index,1);state.selected=-1;}
-    scheduleSave();renderCanvas();renderThumbs();toast('Text updated · Undo restores the previous text and formatting');
+    if(globalThis.WindsLayers?.editable(page(),scope.item)===false)throw Error('This note or text layer is locked.');
+    remember();if(next.text.trim()){page().items[index]=next;if(!next.stickyNote)state.textStyle=window.WindsText.style(next);state.selected=index;}else{page().items.splice(index,1);state.selected=-1;}
+    scheduleSave();renderCanvas();renderThumbs();toast(next.stickyNote?'Note updated · Undo restores the previous note':'Text updated · Undo restores the previous text and formatting');
   }
   // Gesture callbacks only collect coordinates. Geometry, snapshots and page
   // composition run after input is idle, never between Pencil samples.
@@ -4132,8 +4179,18 @@
         const focused=target===document?document.activeElement:target;
         return focused?.closest?.('#studyPane')?window.WindsPdfStudy.captureQuote():null;
       },
-      changed:()=>{if(page()&&!$('editorView').hidden&&!inputBusy())updateSelectionActions();},
+      changed:()=>{updatePasteControls();if(page()&&!$('editorView').hidden&&!inputBusy())updateSelectionActions();},
       insert:insertClipboardItems,toast});
+    updatePasteControls();
+  }
+  function updatePasteControls(){
+    const info=window.WindsClipboard.status(workspaceId);
+    $('pasteToolbar').disabled=info.busy;$('pasteToolbar').setAttribute('aria-busy',String(info.busy));
+    $('pasteToolbar').classList.toggle('has-copy',Boolean(info.count));
+    $('pasteOptionsBtn').disabled=info.busy;
+    $('pasteCopiedOption').disabled=info.busy||!info.count;
+    $('pasteCopiedDescription').textContent=info.count?info.label:'Copy a selection in WiNDS to use it here';
+    $('pasteInternal').disabled=!info.count;
   }
   function editableSelection(){const item=state.tool==='select'&&!activeGroup()?page()?.items[state.selected]:null;return item&&globalThis.WindsLayers?.editable(page(),item)!==false?item:null;}
   function prepareObjectEditor(){closeMenus();cancelBoundaryFill(true);finishActiveStroke();commitText();composeInkNow();}

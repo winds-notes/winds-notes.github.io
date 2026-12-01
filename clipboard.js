@@ -2,7 +2,7 @@
 (function(global){
   'use strict';
   const MIME='application/x-winds-notes-object+json',WEB_MIME='web '+MIME,MAX_BYTES=10*1024*1024,MAX_TEXT=100000;
-  let api=null,memory=null,pasteScope=null,fileScope=null,running=false,epoch=0,pasteTrigger=null;
+  let api=null,memory=null,pasteScope=null,fileScope=null,running=false,reading=null,epoch=0,pasteTrigger=null;
   const $=id=>document.getElementById(id);
   function decode(text){
     if(typeof text!=='string'||text.length>MAX_BYTES)throw Error('Copied selection exceeds 10 MB.');
@@ -15,10 +15,12 @@
   function plain(items){return items.length===1&&items[0].type==='text'?items[0].text:'WiNDS Notes selection';}
   const typing=target=>Boolean(target?.closest?.('input,textarea,select,[contenteditable="true"],[contenteditable=""]'));
   function close(){const open=!$('clipboardBackdrop').hidden;epoch++;pasteScope=null;fileScope=null;$('clipboardBackdrop').hidden=true;$('clipboardText').value='';if(open){const target=pasteTrigger?.isConnected&&pasteTrigger.offsetParent!==null?pasteTrigger:$('moreOptionsBtn');if(target?.offsetParent!==null)target?.focus();}pasteTrigger=null;}
-  function clear(){memory=null;close();api?.changed?.();}
+  function clear(){memory=null;reading=null;close();api?.changed?.();}
   function hasCopy(account=api?.context().account){return Boolean(memory&&memory.account===account);}
+  function status(account=api?.context().account){return {busy:Boolean(running||reading),count:hasCopy(account)?memory.count:0,label:hasCopy(account)?memory.label:''};}
   function store(items,scope){
-    const text=encode(items);memory={text,account:scope.account};api?.changed?.();return text;
+    const text=encode(items),label=items.length===1&&items[0].type==='text'?items[0].text.replace(/\s+/g,' ').slice(0,72):`${items.length} editable ${items.length===1?'object':'objects'}`;
+    memory={text,account:scope.account,count:items.length,label};api?.changed?.();return text;
   }
   function capture(){if(!api.enabled())throw Error('Open a notebook and finish the current interaction first.');const snapshot=api.capture();if(!snapshot)throw Error('Use Select to choose an object first.');return {...snapshot,text:store(snapshot.items||[snapshot.item],snapshot.scope)};}
   function same(scope){return api.matches(scope);}
@@ -65,7 +67,7 @@
     }catch(error){api.toast(error.message);}
   }
   async function apply(value,scope){
-    if(running){api.toast('Finish the current paste first.');return;}running=true;const ticket=epoch;
+    if(running){api.toast('Finish the current paste first.');return;}running=true;api?.changed?.();const ticket=epoch;
     try{
       await api.wait(scope);if(!same(scope)||ticket!==epoch)return;
       if(value.kind==='file'){
@@ -88,7 +90,7 @@
       else throw Error('Paste text, an image, or a WiNDS selection. Use Import PDF or Open notebook for document files.');
       await api.wait(scope);if(!same(scope)||ticket!==epoch)return;api.insert(items,scope);close();api.toast('Pasted · use Select to move, or Undo to remove');
     }catch(error){if(same(scope))api.toast(error.message||'Could not paste this content.');}
-    finally{running=false;}
+    finally{running=false;api?.changed?.();}
   }
   function fileType(file){
     if(/^image\/(png|jpeg|webp|gif)$/.test(file?.type))return file.type;
@@ -126,21 +128,24 @@
   }
   async function paste(internal=false){
     if(!api.enabled()){api.toast('Open a notebook and finish the current interaction first.');return;}
-    const scope=api.context();
+    if(reading||running){api.toast('Finish the current paste first.');return;}
+    const scope=api.context(),ticket=epoch;
     if(internal){if(!memory||memory.account!==scope.account){api.toast('Copy a notebook object first.');return;}await apply({kind:'objects',text:memory.text},scope);return;}
+    const readJob={};reading=readJob;api?.changed?.();
     try{
       if(navigator.clipboard?.read){
-        const entries=await navigator.clipboard.read();if(!same(scope))return;
+        const entries=await navigator.clipboard.read();if(!same(scope)||ticket!==epoch)return;
         for(const entry of entries){
           const custom=entry.types.includes(WEB_MIME)?WEB_MIME:entry.types.includes(MIME)?MIME:null;
-          if(custom){const blob=await entry.getType(custom);if(blob.size>MAX_BYTES)throw Error('Copied selection exceeds 10 MB.');await apply({kind:'objects',text:await blob.text()},scope);return;}
+          if(custom){const blob=await entry.getType(custom);if(blob.size>MAX_BYTES)throw Error('Copied selection exceeds 10 MB.');const text=await blob.text();if(same(scope)&&ticket===epoch)await apply({kind:'objects',text},scope);return;}
           const type=entry.types.find(type=>/^image\/(png|jpeg|webp|gif)$/.test(type));
-          if(type){await apply({kind:'image',file:await entry.getType(type)},scope);return;}
-          if(entry.types.includes('text/plain')){const blob=await entry.getType('text/plain');if(blob.size>MAX_TEXT*4)throw Error('Paste up to 100,000 text characters at a time.');const text=await blob.text();if(text)await apply({kind:'text',text},scope);else showFallback(scope);return;}
+          if(type){const file=await entry.getType(type);if(same(scope)&&ticket===epoch)await apply({kind:'image',file},scope);return;}
+          if(entry.types.includes('text/plain')){const blob=await entry.getType('text/plain');if(blob.size>MAX_TEXT*4)throw Error('Paste up to 100,000 text characters at a time.');const text=await blob.text();if(!same(scope)||ticket!==epoch)return;if(text)await apply({kind:'text',text},scope);else showFallback(scope);return;}
         }
-      }else if(navigator.clipboard?.readText){const text=await navigator.clipboard.readText();if(text){await apply({kind:'text',text},scope);return;}}
+      }else if(navigator.clipboard?.readText){const text=await navigator.clipboard.readText();if(!same(scope)||ticket!==epoch)return;if(text){await apply({kind:'text',text},scope);return;}}
       showFallback(scope);
-    }catch(error){if(same(scope)){showFallback(scope);api.toast(error.name==='NotAllowedError'?'Use the text box’s Paste command, or Paste copied object':error.message||'Use your browser’s Paste command in the text box');}}
+    }catch(error){if(same(scope)&&ticket===epoch){showFallback(scope);api.toast(error.name==='NotAllowedError'?'Use the text box’s Paste command, or Paste copied object':error.message||'Use your browser’s Paste command in the text box');}}
+    finally{if(reading===readJob){reading=null;api?.changed?.();}}
   }
   function init(adapter){
     api=adapter;
@@ -168,6 +173,6 @@
       if(event.key==='Tab'){const controls=[...$('clipboardDialog').querySelectorAll('button,textarea')].filter(el=>!el.disabled),first=controls[0],last=controls.at(-1);if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}}
     };
   }
-  const exported=Object.freeze({init,copy,copyImage:()=>copy(false,true),copyQuote,paste,chooseFile,insertFile,hasCopy,clear,decode,encode,moveItems,MAX_BYTES,MAX_TEXT});
+  const exported=Object.freeze({init,copy,copyImage:()=>copy(false,true),copyQuote,paste,chooseFile,insertFile,hasCopy,status,clear,decode,encode,moveItems,MAX_BYTES,MAX_TEXT});
   if(typeof module!=='undefined'&&module.exports)module.exports=exported;global.WindsClipboard=exported;
 })(typeof window!=='undefined'?window:globalThis);

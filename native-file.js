@@ -82,7 +82,9 @@
     }
     if(item.type==='text'){
       check(typeof item.text==='string' && item.text.length<=1000000,'Invalid text object');
+      if(item.stickyNote!=null)check(isObject(item.stickyNote)&&['yellow','pink','mint','blue','lilac'].includes(item.stickyNote.color)&&typeof item.stickyNote.collapsed==='boolean'&&item.text.length<=4000,'Invalid sticky note');
       return {...base,x:num(item.x),y:num(item.y),w:Math.max(1,num(item.w,480)),size:Math.max(1,Math.min(300,num(item.size,20))),color:color(item.color),text:item.text,
+        ...(item.stickyNote?{stickyNote:{color:item.stickyNote.color,collapsed:item.stickyNote.collapsed}}:{}),
         ...(item.fontFamily!=null?{fontFamily:['Arial','Georgia','Times New Roman','Verdana','Trebuchet MS','Courier New','Palatino','Chalkboard SE','system-ui'].includes(item.fontFamily)?item.fontFamily:'Arial'}:{}),
         ...Object.fromEntries(['bold','italic','underline'].filter(key=>item[key]!=null).map(key=>[key,item[key]===true])),
         ...(item.align!=null?{align:['left','center','right'].includes(item.align)?item.align:'left'}:{}),

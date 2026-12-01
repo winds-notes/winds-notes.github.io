@@ -11,7 +11,8 @@
   function status(){
     const el=document.getElementById('liveSyncStatus');if(!el)return;
     el.hidden=!ENABLED;
-    const text=!api?.session().auto?'Live previews paused with automatic sync.':!allowed()?'Sign in to enable live handwriting previews.':!online()?'Offline. Live handwriting will reconnect automatically.':[...streams.values()].some(s=>s.connected)?'Live handwriting previews connected. Drive backup saves separately.':'Connecting live handwriting automatically. Drive backup remains available.';
+    const connected=[...streams.values()].find(s=>s.connected);
+    const text=!api?.session().auto?'Live previews paused with automatic sync.':!allowed()?'Sign in to enable live handwriting previews.':!online()?'Offline. Live handwriting will reconnect automatically.':connected?'Live handwriting previews connected. Drive backup saves separately.':'Connecting live handwriting automatically. Drive backup remains available.';
     if(el.textContent!==text)el.textContent=text;
   }
   function schedule(delay=IDLE){
@@ -24,6 +25,7 @@
     timer=setTimeout(()=>{timer=0;return flush();},delay);
   }
   function roomFor(bookId){return api.bridge.room(bookId);}
+  function disconnect(record){const source=record.source;record.source=null;record.connected=false;source?.close();}
   function receive(type,event,room,version){
     if(version!==generation||!allowed())return;
     const data=event.data||'';
@@ -45,7 +47,7 @@
     });
     source.onerror=()=>{
       if(!current())return;
-      source.close();record.source=null;record.connected=false;
+      disconnect(record);
       record.retryAt=Date.now()+Math.min(30000,1000*2**Math.min(5,record.retries++));
       status();schedule(1000);
     };
@@ -54,7 +56,7 @@
   function refreshRooms(){
     if(!allowed())return;
     const rooms=new Set(['account',...api.bridge.rooms()].slice(0,4));
-    for(const [room,record] of streams)if(!rooms.has(room)){record.source?.close();streams.delete(room);}
+    for(const [room,record] of streams)if(!rooms.has(room)){disconnect(record);streams.delete(room);}
     for(const room of rooms)if(!streams.has(room))streams.set(room,{source:null,connected:false,retries:0,retryAt:0,cursor:'',lastSeen:0});
     schedule(0);
   }
@@ -64,7 +66,7 @@
     const version=generation;
     for(const [room,record] of streams){
       if(record.source&&(record.source.readyState===2||Date.now()-record.lastSeen>=STALE_MS)){
-        record.source.close();record.source=null;record.connected=false;record.retryAt=0;
+        disconnect(record);record.retryAt=0;
         needsCatchup=true;status();
       }
       if(!record.source&&record.retryAt<=Date.now())open(room);
@@ -128,7 +130,7 @@
   }
   function render(){if(allowed()){paintNeeded=true;schedule();}}
   function start(){if(!allowed()){stop();status();return;}if(!controller)controller=new AbortController();refreshRooms();status();}
-  function stop(){generation++;controller?.abort();controller=null;clearTimeout(timer);timer=0;for(const s of streams.values())s.source?.close();streams.clear();outgoing.clear();previews.clear();inbox=[];inboxBytes=0;sending=false;fresh=null;paintNeeded=false;needsCatchup=false;retryAfter=0;api?.bridge.clear();status();}
+  function stop(){generation++;controller?.abort();controller=null;clearTimeout(timer);timer=0;for(const s of streams.values())disconnect(s);streams.clear();outgoing.clear();previews.clear();inbox=[];inboxBytes=0;sending=false;fresh=null;paintNeeded=false;needsCatchup=false;retryAfter=0;api?.bridge.clear();status();}
   function resume(){
     if(!allowed()||!available())return;
     retryAfter=0;
@@ -139,7 +141,7 @@
     if(!allowed())return;
     generation++;controller?.abort();controller=null;clearTimeout(timer);timer=0;
     sending=false;retryAfter=0;
-    for(const record of streams.values()){record.source?.close();record.source=null;record.connected=false;record.retryAt=0;}
+    for(const record of streams.values()){disconnect(record);record.retryAt=0;}
     status();
   }
   function init(adapter){

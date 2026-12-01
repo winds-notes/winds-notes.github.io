@@ -72,6 +72,14 @@ html[data-theme="dark"] .modal-input,html[data-theme="dark"] .modal-select{borde
 html[data-theme="dark"]{--ink:#d2d4db;--border:#24262b}
 html[data-theme="dark"] .editor-view{background:#1e2026}
 html[data-theme="dark"] .editor-header.command-bar{background:#1c1c1f;border-bottom:1px solid #373b42}
+html[data-theme="dark"] .paste-control{border:1px solid #363349;background:#1a162b;color:#a09ae0}
+html[data-theme="dark"] .paste-toolbar-button.has-copy:after{border:1px solid #303036}
+html[data-theme="dark"] .paste-options-button{border-left:1px solid #363349}
+html[data-theme="dark"] .paste-control button:hover{background:#1c182f}
+html[data-theme="dark"] .paste-menu small{color:#b5b6bc}
+html[data-theme="dark"] .paste-option-icon{background:#1b172d;color:#9187f2}
+html[data-theme="dark"] .paste-menu p{color:#b5b6bc}
+html[data-theme="dark"] .text-note-settings select{border:1px solid #363941;background:#1c1c1f;color:#d2d4db}
 html[data-theme="dark"] .editor-header .icon-button:hover,html[data-theme="dark"] .editor-header .tool-button:hover{background:#1e1f27}
 html[data-theme="dark"] .editor-header .save-status{color:#9da5b3}
 html[data-theme="dark"] .editor-header .header-divider{background:#25272c}
