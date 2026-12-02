@@ -7,6 +7,7 @@
   const FORMAT = 'winds-notes', VERSION = 1;
   const creative=global.WindsCreative||(typeof module!=='undefined'&&module.exports?require('./creative-tools.js'):null);
   const art=global.WindsLayers||(typeof module!=='undefined'&&module.exports?require('./art-layers.js'):null);
+  const library=global.WindsLibrary||(typeof module!=='undefined'&&module.exports?require('./library-tools.js'):null);
   const MAX_FILE_BYTES = 100 * 1024 * 1024;
   const COVERS = new Set(['purple','blue','peach','green','lilac','yellow']);
   const PAPERS = new Set(['ruled','grid','dots','blank']);
@@ -165,7 +166,7 @@
       if(p.artLayers!=null&&!art)throw Error('Reload WiNDS Notes to open layered artwork.');
       return {id:makeId(),template:PAPERS.has(p.template)?p.template:'ruled',orientation:p.orientation==='landscape'?'landscape':'portrait',...pageBackground(p.background),...(p.artLayers!=null?{artLayers:art.normalize(p.artLayers)}:{}),items:p.items.map(normalizeItem)};
     });
-    return {id:makeId(),title:str(n.title,70).trim()||'Imported notebook',cover:COVERS.has(n.cover)?n.cover:'purple',createdAt:time(n.createdAt),updatedAt:new Date().toISOString(),pages};
+    return {id:makeId(),title:str(n.title,70).trim()||'Imported notebook',cover:COVERS.has(n.cover)?n.cover:'purple',createdAt:time(n.createdAt),updatedAt:new Date().toISOString(),...(n.organization!=null?{organization:library.normalize(n.organization)}:{}),pages};
   }
   function serialize(notebook){
     check(isObject(notebook) && typeof notebook.title==='string' && Array.isArray(notebook.pages),'Cannot save invalid notebook');
@@ -174,6 +175,8 @@
   }
   function validateShared(notebook){
     const clean=normalizeNotebook(notebook),ids=new Set();
+    // Personal organization never enters a collaborator's notebook.
+    delete clean.organization;
     function retain(value){check(typeof value==='string'&&value.length>0&&value.length<=200&&!/[\u0000-\u001f]/.test(value)&&!ids.has(value),'Invalid or duplicate shared object ID');ids.add(value);return value;}
     clean.id=retain(notebook.id);clean.updatedAt=time(notebook.updatedAt);
     clean.pages.forEach((p,i)=>{p.id=retain(notebook.pages[i].id);p.items.forEach((item,j)=>{item.id=retain(notebook.pages[i].items[j].id);});});

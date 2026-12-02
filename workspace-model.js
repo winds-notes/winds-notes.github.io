@@ -26,6 +26,7 @@
   function entries(book,pageIds){
     const values=new Map(),put=(key,value)=>values.set(JSON.stringify(key),value);
     for(const key of ['title','cover','createdAt'])put(['book',key],book[key]??null);
+    if(book.organization)for(const key of ['folder','tags','favorite'])put(['book','organization',key],book.organization[key]);
     put(['order'],book.pages.map(p=>p.id));
     for(const page of book.pages){
       if(pageIds&&!pageIds.has(page.id))continue;
@@ -157,6 +158,7 @@
     const merged={id:local.id,title:values.get('["book","title"]'),cover:values.get('["book","cover"]'),createdAt:values.get('["book","createdAt"]'),
       updatedAt:[local.updatedAt||'',remote.updatedAt||''].sort().at(-1),pages:clone(pages),
       _sync:{version:1,clock:Math.max(a.clock,b.clock),seen:union(a.seen,b.seen),fields}};
+    if(['folder','tags','favorite'].some(key=>values.has(JSON.stringify(['book','organization',key]))))merged.organization={folder:values.get('["book","organization","folder"]')||'',tags:clone(values.get('["book","organization","tags"]')||[]),favorite:values.get('["book","organization","favorite"]')===true};
     // Synthesized order/layer unions are a deterministic event observed by both
     // sides. Future saves must not mistake this merged order for a user edit.
     capture(merged,'merge-'+hash(Object.entries(fields).sort(([a],[b])=>a<b?-1:a>b?1:0)));

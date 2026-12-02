@@ -409,7 +409,7 @@
       await saveTask?.catch(()=>{});
     }
     const quiet=saveIdleDelay();
-    const active=state.drag||state.pinch||state.editingText||state.pendingInteractions||imageCropSession||globalThis.WindsText?.isOpen(),scrolling=globalThis.WindsPageStack?.isScrolling?.();
+    const active=globalThis.WindsLibraryUI?.isOpen()||globalThis.WindsToolbarUI?.isOpen()||state.drag||state.pinch||state.editingText||state.pendingInteractions||imageCropSession||globalThis.WindsText?.isOpen(),scrolling=globalThis.WindsPageStack?.isScrolling?.();
     if(!force && (active||scrolling||Date.now()-lastInkAt<quiet)){
       const remaining=Math.max(active?quiet:scrolling?180:100,quiet-(Date.now()-lastInkAt));
       state.saveTimer=setTimeout(()=>saveNow(),remaining);return;
@@ -471,6 +471,7 @@
     const unlock=lockInterface();
     try{
       closeMenus(false);globalThis.WindsStudy?.close();globalThis.WindsCards?.close();
+      globalThis.WindsLibraryUI?.close();globalThis.WindsToolbarUI?.close();
       if($('renameDialog').open)$('renameDialog').close();
       if(state.widthAdjustment)finishWidthAdjustment(false);
       globalThis.WindsGraph?.cancel();
@@ -500,6 +501,7 @@
       state.notebooks=Array.isArray(incoming?.notebooks)?incoming.notebooks:[];
       tombstones=incoming?.deleted&&typeof incoming.deleted==='object'?incoming.deleted:{};
       initializeSyncHistory();
+      globalThis.WindsLibraryUI?.reset();globalThis.WindsToolbarUI?.reset();
       statusText('Saved');
       $('searchNotebooks').value='';
       if(!resumeLastNotebook()){view('library',Boolean(pendingResume));renderLibrary();}
@@ -517,6 +519,7 @@
   }
   function cloudSyncDelay(){
     const quiet=globalThis.WindsDrive?.automatic?.()?650:CLOUD_IDLE_MS;
+    if(globalThis.WindsLibraryUI?.isOpen()||globalThis.WindsToolbarUI?.isOpen())return quiet;
     if(globalThis.WindsLayers&&$('artLayersDialog')?.open)return quiet;
     if(globalThis.WindsPageStack?.isScrolling?.())return 180;
     if(state.widthAdjustment||state.colorAdjustment||globalThis.WindsVector?.isEditing()||globalThis.WindsGraph?.isEditing()||globalThis.WindsMandala?.isOpen()||globalThis.WindsBoundaryFill?.isActive()||state.drag||state.pinch||state.editingText||state.pendingInteractions||imageCropSession||globalThis.WindsText?.isOpen()||globalThis.WindsPDFImport?.isOpen())return quiet;
@@ -591,7 +594,7 @@
   }
   async function mergeWorkspace(snapshot,{manual=false,report=false}={}){
     const account=workspaceId,receivedAt=Date.now();
-    if(globalThis.WindsPageStack?.isScrolling?.()||(globalThis.WindsLayers&&$('artLayersDialog')?.open)||state.widthAdjustment||state.colorAdjustment||globalThis.WindsVector?.isEditing()||globalThis.WindsGraph?.isEditing()||globalThis.WindsMandala?.isOpen()||globalThis.WindsBoundaryFill?.isActive()||state.drag||state.pinch||state.editingText||state.pendingInteractions||imageCropSession||globalThis.WindsText?.isOpen()||globalThis.WindsPDFImport?.isOpen()||saving||dirtyAll||dirtyBooks.size||dirtyPages.size||(!manual&&cloudSyncDelay())){
+    if(globalThis.WindsLibraryUI?.isOpen()||globalThis.WindsToolbarUI?.isOpen()||globalThis.WindsPageStack?.isScrolling?.()||(globalThis.WindsLayers&&$('artLayersDialog')?.open)||state.widthAdjustment||state.colorAdjustment||globalThis.WindsVector?.isEditing()||globalThis.WindsGraph?.isEditing()||globalThis.WindsMandala?.isOpen()||globalThis.WindsBoundaryFill?.isActive()||state.drag||state.pinch||state.editingText||state.pendingInteractions||imageCropSession||globalThis.WindsText?.isOpen()||globalThis.WindsPDFImport?.isOpen()||saving||dirtyAll||dirtyBooks.size||dirtyPages.size||(!manual&&cloudSyncDelay())){
       const error=new Error('Writing or local saving resumed. Cloud synchronization will retry when idle.');
       error.syncDeferred=true;throw error;
     }
@@ -611,6 +614,7 @@
       if(local&&(local._sync||local._sharing)&&model.equal(local,raw))continue;
       if(globalThis.WindsLayers)for(const p of raw.pages){globalThis.WindsLayers.normalize(p.artLayers);for(const item of p.items)if(item.layerId!=null||item.tracingReference!=null||item.opacity!=null||item.referenceVisible!=null||item.referenceLocked!=null)globalThis.WindsLayers.itemFields(item);}
       const n=clone(raw);
+      if(n.organization!=null)n.organization=globalThis.WindsLibrary.normalize(n.organization);
       // Shared notebooks retain their separate immutable edit history/outbox.
       if(local?._sharing)continue;
       if(n._sharing){if(!local)merged.set(n.id,n);continue;}
@@ -712,9 +716,11 @@
     $('notebookCount').textContent=state.notebooks.length;
     if($('sortNotebooks')&&$('sortNotebooks').value!==librarySort())$('sortNotebooks').value=librarySort();
     renderContinue();
-    const found=sortNotebooks(state.notebooks,librarySort()).filter(n=>n.title.toLowerCase().includes(query));
-    if(!found.length){$('notebookGrid').innerHTML=`<div class="empty-state"><div style="font-size:34px">✳</div><h3>${query?'No notebooks found':'Your next idea starts here'}</h3><p>${query?'Try another search term.':'Create a new notebook to start writing.'}</p></div>`;return;}
+    globalThis.WindsLibraryUI?.refresh();
+    const found=sortNotebooks(state.notebooks,librarySort()).filter(n=>globalThis.WindsLibraryUI?globalThis.WindsLibraryUI.matches(n,query):n.title.toLowerCase().includes(query));
+    if(!found.length){$('notebookGrid').innerHTML=`<div class="empty-state"><div style="font-size:34px">✳</div><h3>${state.notebooks.length?'No matching notebooks':'Your next idea starts here'}</h3><p>${state.notebooks.length?'Clear filters or try another name, folder or tag.':'Create a new notebook to start writing.'}</p></div>`;globalThis.WindsLibraryUI?.decorate();return;}
     $('notebookGrid').innerHTML=found.map(n=>`<article class="notebook-card" data-open="${safe(n.id)}" tabindex="0" role="button" aria-label="Open ${safe(n.title)}"><div class="book-cover cover-${COVER_COLORS.includes(n.cover)?n.cover:'purple'}"><div class="cover-name">${safe(n.title)}</div><div class="cover-rule"></div><div class="cover-foot">WiNDS / NOTES${n._sharing?' · SHARED':''}</div></div><div class="notebook-meta"><div style="min-width:0"><h3>${safe(n.title)}</h3><p>${n.pages.length} ${n.pages.length===1?'page':'pages'} · ${displayDate(n.updatedAt)}${n._sharing?' · Shared':''}</p></div><button type="button" class="card-menu" data-notebook-menu="${safe(n.id)}" title="Notebook actions" aria-label="Actions for ${safe(n.title)}" aria-haspopup="menu" aria-controls="notebookCardMenu" aria-expanded="false">${icon('more')}</button></div></article>`).join('');
+    globalThis.WindsLibraryUI?.decorate();
   }
   let menuNotebookId=null;
   function openNotebookMenu(button){
@@ -734,7 +740,7 @@
     renderLibrary();return copy.id;
   }
   async function putSharedNotebook(book,sharing,version,attach=false,manual=false){
-    if(globalThis.WindsPageStack?.isScrolling?.()||(globalThis.WindsLayers&&$('artLayersDialog')?.open)||version!==saveVersion||saving||state.widthAdjustment||state.colorAdjustment||state.drag||state.pinch||state.editingText||state.pendingInteractions||imageCropSession||globalThis.WindsVector?.isEditing()||globalThis.WindsGraph?.isEditing()||globalThis.WindsText?.isOpen()||globalThis.WindsPDFImport?.isOpen()||dirtyAll||dirtyBooks.size||dirtyPages.size||(!manual&&cloudSyncDelay())){
+    if(globalThis.WindsLibraryUI?.isOpen()||globalThis.WindsToolbarUI?.isOpen()||globalThis.WindsPageStack?.isScrolling?.()||(globalThis.WindsLayers&&$('artLayersDialog')?.open)||version!==saveVersion||saving||state.widthAdjustment||state.colorAdjustment||state.drag||state.pinch||state.editingText||state.pendingInteractions||imageCropSession||globalThis.WindsVector?.isEditing()||globalThis.WindsGraph?.isEditing()||globalThis.WindsText?.isOpen()||globalThis.WindsPDFImport?.isOpen()||dirtyAll||dirtyBooks.size||dirtyPages.size||(!manual&&cloudSyncDelay())){
       const error=Error('Local editing changed while sharing. Try again when idle.');error.syncDeferred=true;throw error;
     }
     if(!/^[\w-]{5,200}$/.test(sharing?.folderId||''))throw Error('Invalid shared notebook folder');
@@ -750,7 +756,7 @@
     const changed=before&&!window.WindsSharedModel.sameValue({...before,updatedAt:null},{...clean,updatedAt:null});
     if(changed&&state.activeId===clean.id)state.selected=-1;
     const activePage=state.activeId===clean.id?current?.pages[state.pageIndex]?.id:null;
-    const next={...clean,_sharing:sharing};if(index<0)state.notebooks.push(next);else state.notebooks[index]=next;
+    const next={...clean,...(current?.organization?{organization:current.organization}:{}),_sharing:sharing};if(index<0)state.notebooks.push(next);else state.notebooks[index]=next;
     if(current&&globalThis.WindsLayers){const pages=new Map(next.pages.map(p=>[p.id,p]));for(const p of current.pages)if(pages.has(p.id))globalThis.WindsLayers.adopt(p,pages.get(p.id));}
     const activeIndex=activePage?next.pages.findIndex(p=>p.id===activePage):-1;
     if(activeIndex>=0)state.pageIndex=activeIndex;
@@ -989,7 +995,7 @@
     $('inkCanvas').classList.toggle('cursor-select',tool==='select');
     $('inkCanvas').classList.toggle('cursor-text',tool==='text');
     $('inkCanvas').classList.toggle('cursor-pan',tool==='pan');$('inkCanvas').classList.toggle('cursor-area',tool==='area');
-    groupSelection=null;configureSize();
+    groupSelection=null;configureSize();globalThis.WindsToolbarUI?.syncActive();
     if(repaint)renderCanvas();if(tool==='eraser')prepareEraserPreview(true);else eraserPreview?.releaseCache();
   }
   /* All figures share one toolbar button (like Fill): the button draws the
@@ -3023,7 +3029,7 @@
   function hideModal(){$('modalBackdrop').hidden=true;}
   function createNotebook(){
     const title=$('newNotebookTitle').value.trim()||'Untitled notebook';const cover=document.querySelector('.cover-choice.active')?.dataset.cover||'purple';
-    const n=makeNotebook(title,cover,$('newPaperStyle').value,$('newPageOrientation').value);state.notebooks.push(n);scheduleSave(true);hideModal();openNotebook(n.id);toast('Your notebook is ready');
+    const n=makeNotebook(title,cover,$('newPaperStyle').value,$('newPageOrientation').value);const organization=globalThis.WindsLibraryUI?.newOrganization();if(organization)n.organization=organization;state.notebooks.push(n);scheduleSave(true);hideModal();openNotebook(n.id);toast('Your notebook is ready');
   }
   function deleteNotebook(id){const n=state.notebooks.find(n=>n.id===id);if(!n)return;if(!confirm(n._sharing?`Remove "${n.title}" from this account's library? Other collaborators retain their shared notebook.`:`Permanently delete "${n.title}" and all ${n.pages.length} pages? Export a backup first if needed.`))return;tombstones[id]=globalThis.WindsWorkspaceModel.deletion(n,now(),workspaceActor);state.notebooks=state.notebooks.filter(n=>n.id!==id);if(state.activeId===id){state.activeId=null;view('library');}scheduleSave(true);saveNow(true);renderLibrary();toast(n._sharing?'Shared notebook removed from your library':'Notebook deleted');}
   function showShortcuts(){
@@ -3195,6 +3201,8 @@
       case 'scroll': setTool('pan');toast('Drag to scroll between notebook pages. Tap Pen to write.');break;
       case 'editText': editSelectedText();break;
       case 'stickyNote': void addStickyNote();break;
+      case 'organizeNotebook': globalThis.WindsLibraryUI?.edit(state.activeId);break;
+      case 'customizeToolbar': globalThis.WindsToolbarUI?.open();break;
       case 'editNote': editSelectedText();break;
       case 'foldNote': void toggleStickyNote();break;
       case 'copy': window.WindsClipboard.copy();break;
@@ -3446,6 +3454,13 @@
       paperResize.observe(paper);paperResize.observe(scroller);
     }else window.addEventListener('resize',refresh,{passive:true});
   }
+  function initWorkspaceTools(){
+    const ready=()=>!state.drag&&!state.pinch&&!state.pendingInteractions&&!state.editingText&&!state.widthAdjustment&&!state.colorAdjustment&&!imageCropSession&&!globalThis.WindsText?.isOpen()&&!globalThis.WindsPDFImport?.isOpen()&&!globalThis.WindsGraph?.isEditing()&&!globalThis.WindsVector?.isEditing()&&Date.now()-state.lastPenAt>=180;
+    globalThis.WindsLibraryUI=globalThis.WindsLibrary.create({account:()=>workspaceId,books:()=>state.notebooks,ready,closeMenus,toast,render:renderLibrary,
+      change(book,organization){book.organization=organization;scheduleSave(false,false,book);}});
+    globalThis.WindsToolbarUI=globalThis.WindsToolbar.create({account:()=>workspaceId,current:()=>state.tool,run:runNotebookAction,icon,toast,closeMenus,toggleMenu,
+      busy:()=>!ready(),changed:()=>{updateToolbarArrows();queueToolbarPosition();}});
+  }
   function compactSelectionActions(){
     // Reuse the controls from the HTML so an older cached shell gets the same bar.
     const precision=document.createElement('details');
@@ -3484,6 +3499,7 @@
   }
   function bind(){
     prepareToolbarActions();
+    initWorkspaceTools();
     compactSelectionActions();
     $('transferSelectionBook').onchange=selectionTransferPages;
     $('transferSelectionForm').onsubmit=event=>{event.preventDefault();commitSelectionTransfer();};
@@ -3526,10 +3542,11 @@
     $('newNotebookTitle').addEventListener('keydown',e=>{if(e.key==='Enter')createNotebook();});
     $('createNotebookConfirm').onclick=createNotebook;
     $('coverChoices').onclick=e=>{const button=e.target.closest('[data-cover]');if(!button)return;document.querySelectorAll('[data-cover]').forEach(x=>x.classList.toggle('active',x===button));};
-    $('notebookGrid').addEventListener('click',e=>{const menu=e.target.closest('[data-notebook-menu]');if(menu){openNotebookMenu(menu);return;}closeMenus(false);const card=e.target.closest('[data-open]');if(card)openNotebook(card.dataset.open);});
+    $('notebookGrid').addEventListener('click',e=>{const favorite=e.target.closest('[data-favorite]');if(favorite){globalThis.WindsLibraryUI?.toggleFavorite(favorite.dataset.favorite);return;}const tag=e.target.closest('[data-tag-filter]');if(tag){globalThis.WindsLibraryUI?.tag(tag.dataset.tagFilter);return;}const menu=e.target.closest('[data-notebook-menu]');if(menu){openNotebookMenu(menu);return;}closeMenus(false);const card=e.target.closest('[data-open]');if(card)openNotebook(card.dataset.open);});
     $('cardScrollNotebook').onclick=()=>{closeMenus(false);openNotebook(menuNotebookId);setTool('pan');};
     $('cardShareNotebook').onclick=()=>{closeMenus();window.WindsSharing?.open(menuNotebookId);};
     $('cardRenameNotebook').onclick=()=>{closeMenus();showRename(menuNotebookId);};
+    $('cardOrganizeNotebook').onclick=()=>{closeMenus();globalThis.WindsLibraryUI?.edit(menuNotebookId);};
     $('cardDeleteNotebook').onclick=()=>{closeMenus();deleteNotebook(menuNotebookId);};
     $('notebookGrid').addEventListener('keydown',e=>{
       if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-open]')){
@@ -3822,7 +3839,7 @@
   // composition run after input is idle, never between Pencil samples.
   let interactionRAF=0,groupSelection=null,interactionQueue=Promise.resolve();
   const interactions=window.WindsInteractions;
-  function inputBusy(){return Boolean(state.drag||state.pinch||state.editingText||imageCropSession||globalThis.WindsText?.isOpen()||Date.now()-state.lastPenAt<180);}
+  function inputBusy(){return Boolean(globalThis.WindsLibraryUI?.isOpen()||globalThis.WindsToolbarUI?.isOpen()||state.drag||state.pinch||state.editingText||imageCropSession||globalThis.WindsText?.isOpen()||Date.now()-state.lastPenAt<180);}
   async function interactionIdle(){while(inputBusy())await delay(80);}
   function activeGroup(){return groupSelection&&state.selected>=0&&groupSelection.version===saveVersion&&clipboardMatches(groupSelection.scope)?groupSelection:null;}
   function selectionItems(){const group=activeGroup();return (group?page().items.filter(item=>group.ids.has(item.id)):[page()?.items[state.selected]].filter(Boolean)).filter(item=>globalThis.WindsLayers?.editable(page(),item)!==false);}
@@ -4120,7 +4137,7 @@
   }
   function clipboardContext(){return {account:workspaceId,book:state.activeId,page:page()?.id};}
   function clipboardMatches(scope){return scope.account===workspaceId&&scope.book===state.activeId&&scope.page===page()?.id;}
-  function clipboardEnabled(){return Boolean(page()&&!$('editorView').hidden&&!state.drag&&!state.pinch&&!state.editingText&&!state.pendingInteractions&&!imageCropSession&&!globalThis.WindsVector?.isEditing()&&!globalThis.WindsGraph?.isEditing()&&!globalThis.WindsText?.isOpen()&&!globalThis.WindsPDFImport?.isOpen()&&$('pageReader').hidden&&$('sharedAccessBackdrop').hidden&&$('shareBackdrop').hidden&&$('cloudBackdrop').hidden&&$('modalBackdrop').hidden);}
+  function clipboardEnabled(){return Boolean(page()&&!globalThis.WindsLibraryUI?.isOpen()&&!globalThis.WindsToolbarUI?.isOpen()&&!$('editorView').hidden&&!state.drag&&!state.pinch&&!state.editingText&&!state.pendingInteractions&&!imageCropSession&&!globalThis.WindsVector?.isEditing()&&!globalThis.WindsGraph?.isEditing()&&!globalThis.WindsText?.isOpen()&&!globalThis.WindsPDFImport?.isOpen()&&$('pageReader').hidden&&$('sharedAccessBackdrop').hidden&&$('shareBackdrop').hidden&&$('cloudBackdrop').hidden&&$('modalBackdrop').hidden);}
   async function clipboardWait(scope){
     while(true){if(!clipboardMatches(scope))throw Error('The account or page changed. Paste again on the intended page.');
       if(!state.drag&&!state.pinch&&!state.editingText&&!state.pendingInteractions&&!imageCropSession&&!globalThis.WindsText?.isOpen()&&Date.now()-state.lastPenAt>=150)return;await delay(100);}
@@ -4661,11 +4678,11 @@
       mergeWorkspace,
       isWriting:()=>Boolean(state.drag||state.pinch||state.editingText||state.pendingInteractions||imageCropSession||globalThis.WindsText?.isOpen()||Date.now()-lastInkAt<saveIdleDelay()),
       isDrawingNow:()=>Boolean(state.drag||state.pinch),
-      isEditing:()=>Boolean($('artLayersDialog')?.open||globalThis.WindsPageStack?.isScrolling?.()||state.widthAdjustment||state.colorAdjustment||globalThis.WindsVector?.isEditing()||globalThis.WindsGraph?.isEditing()||globalThis.WindsMandala?.isOpen()||globalThis.WindsBoundaryFill?.isActive()||state.editingText||state.pendingInteractions||imageCropSession||globalThis.WindsText?.isOpen()||globalThis.WindsPDFImport?.isOpen()),
+      isEditing:()=>Boolean(globalThis.WindsLibraryUI?.isOpen()||globalThis.WindsToolbarUI?.isOpen()||$('artLayersDialog')?.open||globalThis.WindsPageStack?.isScrolling?.()||state.widthAdjustment||state.colorAdjustment||globalThis.WindsVector?.isEditing()||globalThis.WindsGraph?.isEditing()||globalThis.WindsMandala?.isOpen()||globalThis.WindsBoundaryFill?.isActive()||state.editingText||state.pendingInteractions||imageCropSession||globalThis.WindsText?.isOpen()||globalThis.WindsPDFImport?.isOpen()),
       isSaving:()=>saving,
       syncIdleDelay:cloudSyncDelay,
       sharing:{copyForSharing:copyNotebookForSharing,notebooks:()=>state.notebooks,activeId:()=>state.activeId,version:()=>saveVersion,putShared:putSharedNotebook,deleted:id=>Boolean(tombstones[id])&&!state.notebooks.some(n=>n.id===id),openNotebook,toast},
-      live:{busy:idle=>Boolean(globalThis.WindsMandala?.isOpen()||globalThis.WindsBoundaryFill?.isActive()||state.drag||state.pinch||state.editingText||state.pendingInteractions||imageCropSession||globalThis.WindsText?.isOpen()||globalThis.WindsPDFImport?.isOpen()||Date.now()-lastInkAt<idle),
+      live:{busy:idle=>Boolean(globalThis.WindsLibraryUI?.isOpen()||globalThis.WindsToolbarUI?.isOpen()||globalThis.WindsMandala?.isOpen()||globalThis.WindsBoundaryFill?.isActive()||state.drag||state.pinch||state.editingText||state.pendingInteractions||imageCropSession||globalThis.WindsText?.isOpen()||globalThis.WindsPDFImport?.isOpen()||Date.now()-lastInkAt<idle),
         room:id=>{const n=state.notebooks.find(book=>book.id===id);return n?(n._sharing?'shared:'+n._sharing.folderId:'account'):null;},
         rooms:()=>[...new Set([notebook(),...state.notebooks].filter(n=>n?._sharing).map(n=>'shared:'+n._sharing.folderId))],
         paint:items=>{livePreviewItems=items;if(!livePreviewRAF)livePreviewRAF=requestAnimationFrame(paintLiveLayer);},clear:clearLiveLayer},

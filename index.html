@@ -13,12 +13,12 @@
 <link href="https://www.googleapis.com" rel="preconnect" crossorigin/>
 <link href="https://accounts.google.com" rel="preconnect"/>
 <!-- Appearance is applied before the stylesheets so dark mode never flashes. -->
-<script src="./theme.js?v=133"></script>
-<script src="./google-config.js?v=133"></script>
+<script src="./theme.js?v=134"></script>
+<script src="./google-config.js?v=134"></script>
 <link href="./assets/icon.svg" rel="icon" type="image/svg+xml"/>
 <link href="./assets/apple-touch-icon.png" rel="apple-touch-icon"/>
-<link href="./styles.css?v=133" rel="stylesheet"/>
-<link href="./dark.css?v=133" rel="stylesheet"/>
+<link href="./styles.css?v=134" rel="stylesheet"/>
+<link href="./dark.css?v=134" rel="stylesheet"/>
 <title>WiNDS Notes — Your ideas, beautifully kept.</title>
 </head>
 <body>
@@ -34,7 +34,7 @@
 <div class="hero-copy"><div class="eyebrow"><span class="sparkle">✦</span> YOUR CREATIVE SPACE</div><h1>Every great idea<br/>starts <em>somewhere.</em></h1><p>Beautifully simple handwritten notes, sketches, and ideas — all in one place. Made for your iPad, tablet, and laptop.</p><div class="hero-actions"><button class="btn btn-primary hero-cta" id="heroCreate"><span id="heroPlus"></span> Create a notebook</button><button class="btn btn-outline hero-continue" id="heroContinue" type="button" hidden><span class="hero-continue-label">Continue</span><span class="hero-continue-title" id="heroContinueTitle"></span><span aria-hidden="true">→</span></button></div></div>
 <div aria-hidden="true" class="hero-graphic"><div class="hero-paper paper-back"></div><div class="hero-paper paper-front"><div class="hero-paper-tag">THOUGHTS / 001</div><div class="hero-hello">Make space<br/>for <i>ideas.</i></div><div class="hero-underline"></div><div class="hero-doodle">✳</div><div class="hero-lines"><span></span><span></span><span></span></div></div><div class="hero-pencil"></div><div class="hero-star">✳</div></div>
 </div>
-<section class="notebooks-section"><div class="section-heading"><div><div class="section-eyebrow">YOUR WORKSPACE</div><h2>My notebooks <span class="count-pill" id="notebookCount">0</span></h2></div><div class="section-controls"><button class="btn btn-outline btn-small" id="openStudyCards" type="button">Study cards</button><label class="search-wrap"><span id="searchIcon"></span><input aria-label="Search notebooks" id="searchNotebooks" placeholder="Search notebooks" type="search"/></label><label class="sort-wrap" title="Sort notebooks"><span class="sr-only">Sort notebooks</span><select id="sortNotebooks" aria-label="Sort notebooks"><option value="recent">Recently edited</option><option value="name">Name A–Z</option><option value="created">Newest first</option><option value="oldest">Oldest first</option></select></label><button class="btn btn-outline btn-small btn-open-native" id="openNotebookFile"><span id="openFileIcon"></span> Open notebook</button><button class="btn btn-outline btn-small" id="importPdfHome" type="button">Import PDF</button><button type="button" class="btn btn-outline btn-small" id="openSharedFromDrive">Open shared from Drive</button><button type="button" class="btn btn-outline btn-small" id="openSharedNotebook">Open shared link</button><button class="btn btn-primary btn-small" id="newNotebook"><span id="newPlus"></span> New notebook</button></div></div><div class="notebook-grid" id="notebookGrid"></div></section>
+<section class="notebooks-section"><div class="section-heading"><div><div class="section-eyebrow">YOUR WORKSPACE</div><h2>My notebooks <span class="count-pill" id="notebookCount">0</span></h2></div><div class="section-controls"><button class="btn btn-outline btn-small" id="openStudyCards" type="button">Study cards</button><label class="search-wrap"><span id="searchIcon"></span><input aria-label="Search notebooks" id="searchNotebooks" placeholder="Search names, folders, tags" type="search"/></label><label class="sort-wrap" title="Sort notebooks"><span class="sr-only">Sort notebooks</span><select id="sortNotebooks" aria-label="Sort notebooks"><option value="recent">Recently edited</option><option value="name">Name A–Z</option><option value="created">Newest first</option><option value="oldest">Oldest first</option></select></label><button class="btn btn-outline btn-small btn-open-native" id="openNotebookFile"><span id="openFileIcon"></span> Open notebook</button><button class="btn btn-outline btn-small" id="importPdfHome" type="button">Import PDF</button><button type="button" class="btn btn-outline btn-small" id="openSharedFromDrive">Open shared from Drive</button><button type="button" class="btn btn-outline btn-small" id="openSharedNotebook">Open shared link</button><button class="btn btn-primary btn-small" id="newNotebook"><span id="newPlus"></span> New notebook</button></div></div><div class="library-filters" role="region" aria-label="Organize and filter notebooks"><button type="button" id="libraryFavorites" class="library-filter-button" aria-pressed="false"><span aria-hidden="true">★</span> Favorites <span id="libraryFavoritesCount" class="library-filter-count">0</span></button><label>Folder<select id="libraryFolderFilter" aria-label="Filter by folder"><option value="@all">All folders</option></select></label><label>Tag<select id="libraryTagFilter" aria-label="Filter by tag"><option value="">All tags</option></select></label><button type="button" id="manageLibraryFolders" class="library-filter-button">Manage folders</button><button type="button" id="clearLibraryFilters" class="library-filter-clear" hidden>Clear filters</button><span id="libraryResultCount" role="status" class="library-result-count"></span></div><div class="notebook-grid" id="notebookGrid"></div></section>
 
 <footer class="designer-credit">Designed by <a href="https://alakesh-kalita.github.io/" target="_blank" rel="noopener noreferrer">Alakesh Kalita</a><span aria-hidden="true"> · </span>WiNDS Notes<nav class="legal-links" aria-label="Policies"><a href="./privacy.html" target="_blank" rel="noopener noreferrer">Privacy Policy</a><a href="./terms.html" target="_blank" rel="noopener noreferrer">Terms of Service</a></nav></footer>
 </main>
@@ -206,6 +206,7 @@
     </section>
     <section data-command-group>
       <h3>Notebook</h3>
+      <button type="button" data-action="organizeNotebook" data-command data-icon="pages" data-keywords="folder tags favorite organize subject project">Folder, tags &amp; favorite…</button>
       <button type="button" data-action="rename" data-command data-icon="pen">Rename notebook…</button>
       <button type="button" data-action="open" data-command data-icon="upload">Open notebook file…</button>
       <button type="button" class="danger-text" data-action="deleteNotebook" data-command data-icon="trash">Delete notebook…</button>
@@ -219,6 +220,7 @@
     <section data-command-group>
       <h3>Preferences</h3>
       <button type="button" data-action="appearance" data-command data-icon="moon" data-keywords="light dark appearance">Theme…</button>
+      <button type="button" data-action="customizeToolbar" data-command data-icon="pen" data-keywords="tools pin hide reorder writing studying drawing preset layout">Customize toolbar…</button>
       <a href="./tutorial.html" target="_blank" rel="noopener" data-command data-icon="paper" data-keywords="help guide instructions learn features" id="editorTutorial">Tutorial…</a>
       <button type="button" data-action="shortcuts" data-command data-icon="keyboard">Keyboard shortcuts…</button>
       <button type="button" data-action="pencilTest" data-command data-icon="pencil" data-keywords="stylus diagnostics">Apple Pencil input test…</button>
@@ -302,6 +304,7 @@
 <div class="modal-backdrop" hidden="" id="modalBackdrop"><div aria-labelledby="modalTitle" aria-modal="true" class="modal" role="dialog"><button aria-label="Close dialog" class="modal-close" id="closeModal"></button><div class="modal-eyebrow">A FRESH START ✦</div><h2 id="modalTitle">Create a notebook</h2><p>Give your ideas a home. You can change everything later.</p><label class="field-label" for="newNotebookTitle">NOTEBOOK NAME</label><input class="modal-input" id="newNotebookTitle" maxlength="70" value="Untitled notebook"/><label class="field-label">CHOOSE A COVER</label><div class="cover-choices" id="coverChoices"></div><label class="field-label" for="newPaperStyle">PAPER STYLE</label><select class="modal-select" id="newPaperStyle"><option value="ruled">Ruled paper</option><option value="grid">Grid paper</option><option value="dots">Dotted paper</option><option value="blank">Blank paper</option></select><label class="field-label" for="newPageOrientation">PAGE ORIENTATION</label><select class="modal-select" id="newPageOrientation"><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select><div class="modal-footer"><button class="btn btn-outline" id="cancelModal">Cancel</button><button class="btn btn-primary" id="createNotebookConfirm">Create notebook</button></div></div></div>
 <div id="notebookCardMenu" class="notebook-card-actions" role="menu" aria-label="Notebook actions" hidden>
   <button type="button" id="cardShareNotebook" role="menuitem">Share notebook…</button>
+  <button type="button" id="cardOrganizeNotebook" role="menuitem">Folder, tags &amp; favorite…</button>
   <button type="button" id="cardRenameNotebook" role="menuitem">Rename notebook…</button>
   <button id="cardScrollNotebook" type="button" role="menuitem">Scroll pages</button>
   <button type="button" id="cardDeleteNotebook" role="menuitem" class="danger-text">Delete notebook</button>
@@ -622,37 +625,39 @@
   <div class="presentation-surface"><canvas id="presentationCanvas" aria-label="Presented notebook page"></canvas><span id="presentationLaser" class="presentation-laser" hidden></span></div>
   <div class="presentation-nav"><button id="presentStagePrev" class="btn btn-outline" type="button">Previous page</button><button id="presentStageReveal" class="btn btn-outline" type="button">Reveal next</button><button id="presentStageNext" class="btn btn-outline" type="button">Next page</button><button id="presentStageClose" class="btn btn-primary" type="button">Back to controls</button></div>
 </div>
-<script src="./mandala-art.js?v=133"></script>
-<script src="./color-number.js?v=133"></script>
-<script src="./svg-stickers.js?v=133"></script>
-<script src="./creative-tools.js?v=133"></script>
-<script src="./graph-tools.js?v=133"></script>
-<script src="./vector-tools.js?v=133"></script>
-<script src="./interaction-tools.js?v=133"></script>
-<script src="./selection-preview.js?v=133"></script>
-<script src="./eraser-preview.js?v=133"></script>
-<script src="./scroll-motion.js?v=133"></script>
-<script src="./page-stack.js?v=133"></script>
-<script src="./workspace-model.js?v=133"></script>
-<script src="./text-tools.js?v=133"></script>
-<script src="./pdf-export.js?v=133"></script>
-<script src="./pdf-import.js?v=133"></script>
-<script src="./pdf-text.js?v=133"></script>
-<script src="./art-layers.js?v=133"></script>
-<script src="./native-file.js?v=133"></script>
-<script src="./clipboard.js?v=133"></script>
-<script src="./shared-notebook-model.js?v=133"></script>
-<script src="./notebook-sharing.js?v=133"></script>
-<script src="./live-sync.js?v=133"></script>
+<script src="./mandala-art.js?v=134"></script>
+<script src="./color-number.js?v=134"></script>
+<script src="./svg-stickers.js?v=134"></script>
+<script src="./creative-tools.js?v=134"></script>
+<script src="./graph-tools.js?v=134"></script>
+<script src="./vector-tools.js?v=134"></script>
+<script src="./interaction-tools.js?v=134"></script>
+<script src="./selection-preview.js?v=134"></script>
+<script src="./eraser-preview.js?v=134"></script>
+<script src="./scroll-motion.js?v=134"></script>
+<script src="./page-stack.js?v=134"></script>
+<script src="./library-tools.js?v=134"></script>
+<script src="./toolbar-tools.js?v=134"></script>
+<script src="./workspace-model.js?v=134"></script>
+<script src="./text-tools.js?v=134"></script>
+<script src="./pdf-export.js?v=134"></script>
+<script src="./pdf-import.js?v=134"></script>
+<script src="./pdf-text.js?v=134"></script>
+<script src="./art-layers.js?v=134"></script>
+<script src="./native-file.js?v=134"></script>
+<script src="./clipboard.js?v=134"></script>
+<script src="./shared-notebook-model.js?v=134"></script>
+<script src="./notebook-sharing.js?v=134"></script>
+<script src="./live-sync.js?v=134"></script>
 <script async src="https://accounts.google.com/gsi/client"></script>
-<script src="./drive-codec.js?v=133"></script>
-<script defer src="./cloud-drive.js?v=133"></script>
-<script defer src="./boundary-fill.js?v=133"></script>
-<script defer src="./mandala-tools.js?v=133"></script>
-<script defer src="./pdf-study.js?v=133"></script>
-<script defer src="./pdf-ink.js?v=133"></script>
-<script defer src="./study-tools.js?v=133"></script>
-<script defer src="./study-cards.js?v=133"></script>
-<script defer="" src="./app.js?v=133"></script>
+<script src="./drive-codec.js?v=134"></script>
+<script defer src="./cloud-drive.js?v=134"></script>
+<script defer src="./boundary-fill.js?v=134"></script>
+<script defer src="./mandala-tools.js?v=134"></script>
+<script defer src="./pdf-study.js?v=134"></script>
+<script defer src="./pdf-ink.js?v=134"></script>
+<script defer src="./study-tools.js?v=134"></script>
+<script defer src="./study-cards.js?v=134"></script>
+<script defer="" src="./app.js?v=134"></script>
 </body>
 </html>

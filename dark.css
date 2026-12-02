@@ -361,6 +361,32 @@ html[data-theme="dark"] .art-layer-remove{color:#c8abb2!important}
 @media(max-width:640px){
 html[data-theme="dark"] .tracing-section{border-bottom:1px solid #353741}
 }
+html[data-theme="dark"] .library-filters{background:#1c1c1f;border:1px solid #363941}
+html[data-theme="dark"] .library-filters>label{color:#b8b9be}
+html[data-theme="dark"] .library-filters select{border:1px solid #363941;background:#181c26;color:#d2d4db}
+html[data-theme="dark"] .library-filter-button,html[data-theme="dark"] .library-filter-clear{border:1px solid #363941;background:#1c1c1f;color:#bebfc5}
+html[data-theme="dark"] .library-filter-button[aria-pressed=true]{background:#19172d;color:#9891e8;border-color:#373458}
+html[data-theme="dark"] .library-filter-count{background:#1e1d28}
+html[data-theme="dark"] .library-filter-clear{color:#9891e8}
+html[data-theme="dark"] .library-result-count{color:#9fa4b1}
+html[data-theme="dark"] .notebook-favorite{color:#9c98b9}
+html[data-theme="dark"] .notebook-favorite[aria-pressed=true]{color:#e8c67d}
+html[data-theme="dark"] .notebook-favorite:hover{background:#1a172c}
+html[data-theme="dark"] .notebook-organization>span,html[data-theme="dark"] .notebook-organization>button{background:#1d1c2a;color:#b8b5c3}
+html[data-theme="dark"] .notebook-organization>.notebook-folder{background:#1d242a;color:#bac2c9}
+html[data-theme="dark"] .workspace-dialog{border:1px solid #363941;background:#1c1c1f;color:#d2d4db}
+html[data-theme="dark"] .workspace-eyebrow{color:#9e93e6}
+html[data-theme="dark"] .workspace-dialog header>button,html[data-theme="dark"] .workspace-dialog form>header>button{background:#1e1f26;color:#b8babf}
+html[data-theme="dark"] .workspace-dialog input:not([type=checkbox]),html[data-theme="dark"] .workspace-dialog select{border:1px solid #3a3b44;background:#181c26;color:#d2d4db}
+html[data-theme="dark"] .workspace-dialog small{color:#9fa4b1}
+html[data-theme="dark"] .workspace-description{color:#b6b7bc}
+html[data-theme="dark"] .workspace-status{color:#c9b7b8}
+html[data-theme="dark"] .folder-create{border-bottom:1px solid #333340}
+html[data-theme="dark"] .toolbar-tool-list{border:1px solid #363941}
+html[data-theme="dark"] .toolbar-tool-row{border-bottom:1px solid #33343f}
+html[data-theme="dark"] .toolbar-pin-choice,html[data-theme="dark"] .toolbar-order-controls>button{border:1px solid #363941;background:#181c26;color:#b8b9be}
+html[data-theme="dark"] .toolbar-pin-choice[aria-pressed=true]{color:#9187f2;background:#1b172e;border-color:#373354}
+html[data-theme="dark"] .all-tools-menu .all-tools-customize{border-top:1px solid #363941;color:#9187f2}
 
 /* ---- hand-tuned dark surfaces ---- */
 html[data-theme="dark"]{color-scheme:dark;--ink:#e6e7f2;--muted:#9a9cb6;--pale:#1d1e29;--border:#2c2d3b}
