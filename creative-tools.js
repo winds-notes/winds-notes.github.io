@@ -502,39 +502,125 @@
     drawPenSweep(ctx,penCurve(item,points,0,true));
   }
 
-  function recognizeCircle(points,minDiameter) {
-    if(points.length<12)return null;
-    // Cap the work even on long Pencil strokes with many coalesced samples.
-    const count=Math.min(points.length,96),samples=[];
+  const SNAP_SAMPLES=48;
+  function pathBox(points){
     let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;
-    for(let i=0;i<count;i++){
-      const point=points[Math.round(i*(points.length-1)/(count-1))];
-      const [x,y]=point;
+    for(const [x,y] of points){
       left=Math.min(left,x);right=Math.max(right,x);
       top=Math.min(top,y);bottom=Math.max(bottom,y);
-      samples.push(point);
     }
-    const width=right-left,height=bottom-top;
-    if(Math.min(width,height)<minDiameter||Math.min(width,height)<Math.max(width,height)*.78)return null;
-    const cx=(left+right)/2,cy=(top+bottom)/2,radius=(width+height)/4;
-    const [firstX,firstY]=samples[0], [lastX,lastY]=samples.at(-1);
-    if(Math.hypot(lastX-firstX,lastY-firstY)>radius*.4)return null;
-    let angle=Math.atan2(firstY-cy,firstX-cx),turn=0,travel=0,errorSquared=0;
-    for(const [x,y] of samples){
-      const dx=x-cx,dy=y-cy, next=Math.atan2(dy,dx);
-      const error=Math.hypot(dx,dy)/radius-1;
-      // Corners and crossings stray too far from the fitted circle.
-      if(Math.abs(error)>.23)return null;
-      errorSquared+=error*error;
-      const step=Math.atan2(Math.sin(next-angle),Math.cos(next-angle));
-      if(Math.abs(step)>.6)return null;
-      turn+=step;
-      travel+=Math.abs(step);
-      angle=next;
+    return {x:left,y:top,w:right-left,h:bottom-top};
+  }
+  function pathDistance(a,b){return Math.hypot(a[0]-b[0],a[1]-b[1]);}
+  function sampleLoop(points,box){
+    // Compare contours at equal distances, regardless of Pencil sampling speed.
+    const loop=points.map(([x,y])=>[(x-box.x)/box.w,(y-box.y)/box.h]);
+    loop.push(loop[0]);
+    const lengths=[0];
+    for(let i=1;i<loop.length;i++)lengths.push(lengths.at(-1)+pathDistance(loop[i-1],loop[i]));
+    const length=lengths.at(-1);
+    let j=1;
+    const samples=Array.from({length:SNAP_SAMPLES},(_,i)=>{
+      const distance=i*length/SNAP_SAMPLES;
+      while(lengths[j]<=distance)j++;
+      const t=(distance-lengths[j-1])/(lengths[j]-lengths[j-1]),[x,y]=loop[j-1],[u,v]=loop[j];
+      return [x+(u-x)*t,y+(v-y)*t];
+    });
+    return {samples,length};
+  }
+  function snapTemplate(kind,points,fit=points){
+    return {kind,...sampleLoop(points,pathBox(points)),box:pathBox(fit)};
+  }
+  const SNAP_OVAL=Array.from({length:64},(_,i)=>{
+    const a=i*Math.PI/32;
+    return [.5+Math.cos(a)/2,.5+Math.sin(a)/2];
+  });
+  const SNAP_STAR=Array.from({length:10},(_,i)=>{
+    const a=-Math.PI/2+i*Math.PI/5,r=i%2?.22:.5;
+    return [.5+Math.cos(a)*r,.5+Math.sin(a)*r];
+  });
+  const SNAP_RECT=[[0,0],[1,0],[1,1],[0,1]];
+  const SNAP_TRIANGLE=[[.5,0],[1,1],[0,1]];
+  const SNAP_DIAMOND=[[.5,0],[1,.5],[.5,1],[0,.5]];
+  const SNAP_TEMPLATES=[
+    ...[...SHAPE_VERTICES].map(([kind,points])=>snapTemplate(kind,points)),
+    snapTemplate('ellipse',SNAP_OVAL),snapTemplate('rectangle',SNAP_RECT),snapTemplate('triangle',SNAP_TRIANGLE),
+    snapTemplate('diamond',SNAP_DIAMOND),snapTemplate('star',SNAP_STAR),
+    snapTemplate('star',[0,4,8,2,6].map(index=>SNAP_STAR[index]),SNAP_STAR),
+    // A common freehand heart has a deeper notch and fuller lobes.
+    snapTemplate('heart',Array.from({length:64},(_,i)=>{
+      const a=i*Math.PI/32;
+      return [16*Math.sin(a)**3,-13*Math.cos(a)+5*Math.cos(2*a)+2*Math.cos(3*a)+Math.cos(4*a)];
+    }),SHAPE_VERTICES.get('heart'))
+  ];
+  function matchLoop({samples,length}){
+    let best=null,bestError=SNAP_SAMPLES*.1**2;
+    for(const template of SNAP_TEMPLATES){
+      if(length<template.length*.8||length>template.length*1.24)continue;
+      for(const direction of [1,-1]){
+        for(let start=0;start<SNAP_SAMPLES;start++){
+          let error=0;
+          for(let i=0;i<SNAP_SAMPLES;i++){
+            const [x,y]=samples[i],[u,v]=template.samples[(start+i*direction+SNAP_SAMPLES)%SNAP_SAMPLES];
+            const residual=(x-u)**2+(y-v)**2;
+            if(residual>.25**2){error=Infinity;break;}
+            error+=residual;
+            if(error>=bestError)break;
+          }
+          if(error<bestError){best=template;bestError=error;}
+        }
+      }
     }
-    if(Math.abs(turn)<5.85||Math.abs(turn)>6.7||travel-Math.abs(turn)>.5||errorSquared/count>.012)return null;
-    const diameter=radius*2;
-    return {x:cx-radius,y:cy-radius,w:diameter,h:diameter};
+    return best;
+  }
+  function openShape(points,minSize){
+    const [x,y]=points[0];
+    let tip=points[0],length=0,tipIndex=0;
+    for(let i=1;i<points.length;i++){
+      const distance=pathDistance(points[i],points[0]);
+      if(distance>length){length=distance;tip=points[i];tipIndex=i;}
+    }
+    // Longer minimum size keeps ordinary strokes such as a tall handwritten I as ink.
+    if(length<minSize)return null;
+    const w=tip[0]-x,h=tip[1]-y;
+    let forward=0;
+    for(let i=1;i<=tipIndex;i++){
+      const dx=points[i][0]-x,dy=points[i][1]-y;
+      const along=(dx*w+dy*h)/length**2;
+      if(Math.abs(dx*h-dy*w)>length**2*.049||along<forward-.07)return null;
+      forward=Math.max(forward,along);
+    }
+    if(pathDistance(points.at(-1),tip)<length*.045)return {kind:'line',x,y,w,h};
+    let leftWing=false,rightWing=false;
+    for(const [px,py] of points.slice(tipIndex+1)){
+      const dx=px-tip[0],dy=py-tip[1],along=-(dx*w+dy*h)/length,side=(dx*h-dy*w)/length;
+      if(along<-.045*length||along>length*.42||Math.abs(side)>length*.29)return null;
+      if(along>length*.07){leftWing||=side>length*.04;rightWing||=side<-length*.04;}
+    }
+    return leftWing&&rightWing?{kind:'arrow',x,y,w,h}:null;
+  }
+  function recognizeShape(points,minSize,minLine){
+    if(points.length<2)return null;
+    // Bound the amount of work on long strokes with many coalesced samples.
+    const count=Math.min(points.length,144);
+    const samples=Array.from({length:count},(_,i)=>points[Math.round(i*(points.length-1)/(count-1))]);
+    const box=pathBox(samples),{x,y,w,h}=box,[ax,ay]=samples[0],[bx,by]=samples.at(-1);
+    if(Math.min(w,h)<minSize||Math.hypot((bx-ax)/w,(by-ay)/h)>.25){
+      return openShape(samples,minLine)||openShape(samples.reverse(),minLine);
+    }
+    const match=matchLoop(sampleLoop(samples,box));
+    if(!match)return null;
+    let {kind}=match;
+    if(Math.min(w,h)/Math.max(w,h)>=.84){
+      if(kind==='ellipse')kind='circle';
+      if(kind==='rectangle')kind='square';
+    }
+    if(kind==='circle'||kind==='square'){
+      const side=(w+h)/2;
+      return {kind,x:x+(w-side)/2,y:y+(h-side)/2,w:side,h:side};
+    }
+    const width=w/match.box.w,height=h/match.box.h;
+    return {kind,x:x-match.box.x*width,y:y-match.box.y*height,w:width,h:height};
   }
 
   function shapeBox({x,y,w,h}) {
@@ -1008,7 +1094,7 @@
   for(const [grade,settings] of Object.entries(PENCIL_GRADES))if(settings.kind!=='ink')artistStamp(grade,settings.shade);
   return Object.freeze({MANDALA_DESIGNS,prepareMandala,drawMandala,PENCIL_GRADES, ARTIST_MATERIALS, ARTIST_COLLECTIONS, STROKE_STYLES, SHAPE_GROUPS, MATH_SHAPE_GROUPS, SHAPE_NAMES, isShapeKind, isMathShape, isFillableShape, shapeStrokeStyle, mathDragSize, shapeIcon, drawShape, shapePath,shapeHit,
     drawArtistPart, drawArtistEnd, drawArtistStroke, pencilGrade, pencilWidth, artistCurve, artistBoundsPadding, artistStampPixels, artistPaperPixels, prepareArtistColor,
-    erasurePath,reframeErasureMasks,erasedAt,drawErasedItem,pageBackgroundRect,imageCrop,dragImageCrop,cropImage,drawImage,penCurve,drawPenPart,drawPenEnd,recognizeCircle,
+    erasurePath,reframeErasureMasks,erasedAt,drawErasedItem,pageBackgroundRect,imageCrop,dragImageCrop,cropImage,drawImage,penCurve,drawPenPart,drawPenEnd,recognizeShape,
     rotatable,objectRotation,objectRect,objectPoint,rotateContext,positionObjectRect,rotationFromDrag,
     drawSticker,stickerSelectionBounds,resizeSticker});
 });

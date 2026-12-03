@@ -169,6 +169,11 @@ html[data-theme="dark"] .editor-header .zoom-preset-grid button{border:1px solid
 html[data-theme="dark"] .editor-header .zoom-preset-grid button:hover{background:#1d1c2e;border-color:#353154}
 html[data-theme="dark"] .selection-actions{border:1px solid #373944;background:#1c1c1f;color:#b8b5cc}
 html[data-theme="dark"] .selection-actions button:hover,html[data-theme="dark"] .selection-actions button:active{background:#1b172d;color:#ada9ca}
+html[data-theme="dark"] .shape-snap-popup{border:1px solid #35314c;background:#1c1c1f;color:#d2d0db}
+html[data-theme="dark"] .shape-snap-popup[data-side=above]::before,html[data-theme="dark"] .shape-snap-popup[data-side=below]::before{background:#1c1c1f;border:1px solid #35314c}
+html[data-theme="dark"] .shape-snap-restore{background:#201d29;color:#c5c0d1}
+html[data-theme="dark"] .shape-snap-restore:hover{background:#221d30}
+html[data-theme="dark"] #shapeSnapColor{border:1px solid #3c3648;background:#211d26}
 html[data-theme="dark"] .crop-command-row p{color:#bcbbc1}
 html[data-theme="dark"] .crop-command-row button{border:1px solid #373643;background:#1d1b27;color:#b8b5cc}
 html[data-theme="dark"] #selectionPrecision{color:#c4c3cb}

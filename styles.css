@@ -352,8 +352,32 @@
 .selection-actions>button svg{width:17px;height:17px;flex:none}
 .selection-actions #selectionMore{font-size:22px;padding:0 8px}
 .selection-actions button:hover,.selection-actions button:active{background:#f0edff;color:#5143c5}
-#circleFillColor{width:36px;height:36px;padding:4px;cursor:pointer}
 @media(max-width:620px){.selection-actions{right:8px;top:8px}}
+.shape-snap-popup{
+  position:fixed;top:0;left:0;z-index:12;width:max-content;padding:10px;
+  border:1px solid #dad5f5;border-radius:16px;background:#fff;color:#2b2546;
+  box-shadow:0 12px 30px #29204e24,0 2px 6px #29204e1a;
+  font-size:13px;
+}
+.shape-snap-popup[hidden],#shapeSnapFillControls[hidden]{display:none!important}
+.shape-snap-popup[data-side=above]::before,.shape-snap-popup[data-side=below]::before{
+  content:"";position:absolute;left:var(--shape-caret,50%);width:11px;height:11px;
+  background:#fff;border:1px solid #dad5f5;pointer-events:none;
+}
+.shape-snap-popup[data-side=below]::before{top:0;transform:translate(-50%,-50%) rotate(45deg);border-right:0;border-bottom:0}
+.shape-snap-popup[data-side=above]::before{bottom:0;transform:translate(-50%,50%) rotate(45deg);border-top:0;border-left:0}
+.shape-snap-heading{display:flex;align-items:center;gap:9px;padding:1px 2px 8px}
+.shape-snap-heading canvas{width:32px;height:32px;flex:none;border-radius:9px;background:#f1edff}
+.shape-snap-actions,#shapeSnapFillControls{display:flex;align-items:center;flex-wrap:wrap;gap:5px}
+.shape-snap-actions button,#shapeSnapColor{min-height:44px;border-radius:9px;cursor:pointer}
+.shape-snap-actions button{display:inline-flex;align-items:center;justify-content:center;gap:5px;border:1px solid transparent;padding:0 9px;font:inherit;font-weight:750}
+.shape-snap-actions button:focus-visible,#shapeSnapColor:focus-visible{outline:2px solid #6652d6;outline-offset:2px}
+.shape-snap-fill{background:#5b46c6;color:#fff}
+.shape-snap-fill:hover{background:#4d38ae}
+.shape-snap-restore{background:#f2effa;color:#4b3b78}
+.shape-snap-restore:hover{background:#e9e2fb}
+.shape-snap-restore svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#shapeSnapColor{width:44px;padding:6px;border:1px solid #e1daef;background:#f8f5fb}
 .selection-drop-target{outline:3px solid #7563ee;outline-offset:-3px;box-shadow:inset 0 0 0 7px #7563ee22}
 .selection-drop-hint{position:fixed;left:0;top:0;z-index:140;pointer-events:none;max-width:180px;padding:9px 12px;border-radius:10px;background:#5143c5;color:white;font-size:12px;font-weight:700;line-height:1.35;box-shadow:0 4px 18px #25264726}
 
