@@ -502,6 +502,41 @@
     drawPenSweep(ctx,penCurve(item,points,0,true));
   }
 
+  function recognizeCircle(points,minDiameter) {
+    if(points.length<12)return null;
+    // Cap the work even on long Pencil strokes with many coalesced samples.
+    const count=Math.min(points.length,96),samples=[];
+    let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;
+    for(let i=0;i<count;i++){
+      const point=points[Math.round(i*(points.length-1)/(count-1))];
+      const [x,y]=point;
+      left=Math.min(left,x);right=Math.max(right,x);
+      top=Math.min(top,y);bottom=Math.max(bottom,y);
+      samples.push(point);
+    }
+    const width=right-left,height=bottom-top;
+    if(Math.min(width,height)<minDiameter||Math.min(width,height)<Math.max(width,height)*.78)return null;
+    const cx=(left+right)/2,cy=(top+bottom)/2,radius=(width+height)/4;
+    const [firstX,firstY]=samples[0], [lastX,lastY]=samples.at(-1);
+    if(Math.hypot(lastX-firstX,lastY-firstY)>radius*.4)return null;
+    let angle=Math.atan2(firstY-cy,firstX-cx),turn=0,travel=0,errorSquared=0;
+    for(const [x,y] of samples){
+      const dx=x-cx,dy=y-cy, next=Math.atan2(dy,dx);
+      const error=Math.hypot(dx,dy)/radius-1;
+      // Corners and crossings stray too far from the fitted circle.
+      if(Math.abs(error)>.23)return null;
+      errorSquared+=error*error;
+      const step=Math.atan2(Math.sin(next-angle),Math.cos(next-angle));
+      if(Math.abs(step)>.6)return null;
+      turn+=step;
+      travel+=Math.abs(step);
+      angle=next;
+    }
+    if(Math.abs(turn)<5.85||Math.abs(turn)>6.7||travel-Math.abs(turn)>.5||errorSquared/count>.012)return null;
+    const diameter=radius*2;
+    return {x:cx-radius,y:cy-radius,w:diameter,h:diameter};
+  }
+
   function shapeBox({x,y,w,h}) {
     return {left:x+Math.min(0,w),top:y+Math.min(0,h),width:Math.abs(w),height:Math.abs(h)};
   }
@@ -973,7 +1008,7 @@
   for(const [grade,settings] of Object.entries(PENCIL_GRADES))if(settings.kind!=='ink')artistStamp(grade,settings.shade);
   return Object.freeze({MANDALA_DESIGNS,prepareMandala,drawMandala,PENCIL_GRADES, ARTIST_MATERIALS, ARTIST_COLLECTIONS, STROKE_STYLES, SHAPE_GROUPS, MATH_SHAPE_GROUPS, SHAPE_NAMES, isShapeKind, isMathShape, isFillableShape, shapeStrokeStyle, mathDragSize, shapeIcon, drawShape, shapePath,shapeHit,
     drawArtistPart, drawArtistEnd, drawArtistStroke, pencilGrade, pencilWidth, artistCurve, artistBoundsPadding, artistStampPixels, artistPaperPixels, prepareArtistColor,
-    erasurePath,reframeErasureMasks,erasedAt,drawErasedItem,pageBackgroundRect,imageCrop,dragImageCrop,cropImage,drawImage,penCurve,drawPenPart,drawPenEnd,
+    erasurePath,reframeErasureMasks,erasedAt,drawErasedItem,pageBackgroundRect,imageCrop,dragImageCrop,cropImage,drawImage,penCurve,drawPenPart,drawPenEnd,recognizeCircle,
     rotatable,objectRotation,objectRect,objectPoint,rotateContext,positionObjectRect,rotationFromDrag,
     drawSticker,stickerSelectionBounds,resizeSticker});
 });

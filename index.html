@@ -13,12 +13,12 @@
 <link href="https://www.googleapis.com" rel="preconnect" crossorigin/>
 <link href="https://accounts.google.com" rel="preconnect"/>
 <!-- Appearance is applied before the stylesheets so dark mode never flashes. -->
-<script src="./theme.js?v=134"></script>
-<script src="./google-config.js?v=134"></script>
+<script src="./theme.js?v=135"></script>
+<script src="./google-config.js?v=135"></script>
 <link href="./assets/icon.svg" rel="icon" type="image/svg+xml"/>
 <link href="./assets/apple-touch-icon.png" rel="apple-touch-icon"/>
-<link href="./styles.css?v=134" rel="stylesheet"/>
-<link href="./dark.css?v=134" rel="stylesheet"/>
+<link href="./styles.css?v=135" rel="stylesheet"/>
+<link href="./dark.css?v=135" rel="stylesheet"/>
 <title>WiNDS Notes — Your ideas, beautifully kept.</title>
 </head>
 <body>
@@ -292,6 +292,11 @@
   </button>
 </div>
 <div class="toolbar-drop-targets" aria-hidden="true"></div>
+<form class="selection-actions" id="circleActions" aria-label="Snapped circle options" hidden>
+  <input id="circleFillColor" type="color" value="#b9adff" aria-label="Circle fill color" title="Circle fill color"/>
+  <button type="submit">Fill circle</button>
+  <button type="button" id="restoreHandDrawnCircle">Restore hand-drawn</button>
+</form>
 <div class="page-scroller" id="pageScroller"><div id="notebookStack" class="notebook-stack"><div class="page-shell" id="pageShell"><canvas aria-hidden="true" height="2376" id="pageCanvas" width="1680"></canvas><canvas id="liveCanvas" width="1" height="1" aria-hidden="true"></canvas><canvas aria-label="Writing surface. Draw with Apple Pencil, stylus, finger or mouse." height="2376" id="inkCanvas" width="1680" role="img"></canvas><textarea class="inline-text-editor" hidden="" id="inlineTextEditor" placeholder="Type here…" spellcheck="true"></textarea></div></div><button class="floating-add-page" id="addPageFloat"><span id="floatPlus"></span> Add page</button></div></main></div>
 </section>
 <aside id="pencilDiagnostics" class="pencil-diagnostics" aria-label="Apple Pencil input diagnostics" hidden>
@@ -625,39 +630,39 @@
   <div class="presentation-surface"><canvas id="presentationCanvas" aria-label="Presented notebook page"></canvas><span id="presentationLaser" class="presentation-laser" hidden></span></div>
   <div class="presentation-nav"><button id="presentStagePrev" class="btn btn-outline" type="button">Previous page</button><button id="presentStageReveal" class="btn btn-outline" type="button">Reveal next</button><button id="presentStageNext" class="btn btn-outline" type="button">Next page</button><button id="presentStageClose" class="btn btn-primary" type="button">Back to controls</button></div>
 </div>
-<script src="./mandala-art.js?v=134"></script>
-<script src="./color-number.js?v=134"></script>
-<script src="./svg-stickers.js?v=134"></script>
-<script src="./creative-tools.js?v=134"></script>
-<script src="./graph-tools.js?v=134"></script>
-<script src="./vector-tools.js?v=134"></script>
-<script src="./interaction-tools.js?v=134"></script>
-<script src="./selection-preview.js?v=134"></script>
-<script src="./eraser-preview.js?v=134"></script>
-<script src="./scroll-motion.js?v=134"></script>
-<script src="./page-stack.js?v=134"></script>
-<script src="./library-tools.js?v=134"></script>
-<script src="./toolbar-tools.js?v=134"></script>
-<script src="./workspace-model.js?v=134"></script>
-<script src="./text-tools.js?v=134"></script>
-<script src="./pdf-export.js?v=134"></script>
-<script src="./pdf-import.js?v=134"></script>
-<script src="./pdf-text.js?v=134"></script>
-<script src="./art-layers.js?v=134"></script>
-<script src="./native-file.js?v=134"></script>
-<script src="./clipboard.js?v=134"></script>
-<script src="./shared-notebook-model.js?v=134"></script>
-<script src="./notebook-sharing.js?v=134"></script>
-<script src="./live-sync.js?v=134"></script>
+<script src="./mandala-art.js?v=135"></script>
+<script src="./color-number.js?v=135"></script>
+<script src="./svg-stickers.js?v=135"></script>
+<script src="./creative-tools.js?v=135"></script>
+<script src="./graph-tools.js?v=135"></script>
+<script src="./vector-tools.js?v=135"></script>
+<script src="./interaction-tools.js?v=135"></script>
+<script src="./selection-preview.js?v=135"></script>
+<script src="./eraser-preview.js?v=135"></script>
+<script src="./scroll-motion.js?v=135"></script>
+<script src="./page-stack.js?v=135"></script>
+<script src="./library-tools.js?v=135"></script>
+<script src="./toolbar-tools.js?v=135"></script>
+<script src="./workspace-model.js?v=135"></script>
+<script src="./text-tools.js?v=135"></script>
+<script src="./pdf-export.js?v=135"></script>
+<script src="./pdf-import.js?v=135"></script>
+<script src="./pdf-text.js?v=135"></script>
+<script src="./art-layers.js?v=135"></script>
+<script src="./native-file.js?v=135"></script>
+<script src="./clipboard.js?v=135"></script>
+<script src="./shared-notebook-model.js?v=135"></script>
+<script src="./notebook-sharing.js?v=135"></script>
+<script src="./live-sync.js?v=135"></script>
 <script async src="https://accounts.google.com/gsi/client"></script>
-<script src="./drive-codec.js?v=134"></script>
-<script defer src="./cloud-drive.js?v=134"></script>
-<script defer src="./boundary-fill.js?v=134"></script>
-<script defer src="./mandala-tools.js?v=134"></script>
-<script defer src="./pdf-study.js?v=134"></script>
-<script defer src="./pdf-ink.js?v=134"></script>
-<script defer src="./study-tools.js?v=134"></script>
-<script defer src="./study-cards.js?v=134"></script>
-<script defer="" src="./app.js?v=134"></script>
+<script src="./drive-codec.js?v=135"></script>
+<script defer src="./cloud-drive.js?v=135"></script>
+<script defer src="./boundary-fill.js?v=135"></script>
+<script defer src="./mandala-tools.js?v=135"></script>
+<script defer src="./pdf-study.js?v=135"></script>
+<script defer src="./pdf-ink.js?v=135"></script>
+<script defer src="./study-tools.js?v=135"></script>
+<script defer src="./study-cards.js?v=135"></script>
+<script defer="" src="./app.js?v=135"></script>
 </body>
 </html>
