@@ -1728,8 +1728,10 @@
     }
     return lines;
   }
+  let textMeasureContext=null;
   function textGeometry(item){
-    const temp=document.createElement('canvas').getContext('2d');return window.WindsText.layout(temp,item);
+    textMeasureContext||=document.createElement('canvas').getContext('2d');
+    return window.WindsText.layout(textMeasureContext,item);
   }
   // Rendering is shared by live ink, saved pages, thumbnails and exports.
   function midpoint(a,b){return [(a[0]+b[0])*.5,(a[1]+b[1])*.5];}
@@ -2033,6 +2035,12 @@
         ctx.fillStyle=state.drag?.kind==='resize'&&state.drag.corner===corner?'#54da8d':'#fff';
         ctx.beginPath();ctx.roundRect(x-r,y-r,2*r,2*r,r*.28);ctx.fill();ctx.stroke();
       }
+      if(isTextBox(it)&&textGeometry(it).overflow){
+        ctx.fillStyle='#6557ed';
+        for(const offset of [-1,0,1]){
+          ctx.beginPath();ctx.arc(b.x+b.w/2+offset*r*.65,b.y+b.h+r*.75,r*.2,0,Math.PI*2);ctx.fill();
+        }
+      }
     }
     ctx.restore();
   }
@@ -2128,7 +2136,8 @@
     if(item.type==='sticker')return{x:item.x,y:item.y,w:item.size||78,h:item.size||78};
     const x=Math.min(item.x,item.x+item.w),y=Math.min(item.y,item.y+item.h);return{x,y,w:Math.abs(item.w),h:Math.abs(item.h)};
   }
-  function resizable(item){return Boolean(item&&['image','sticker','shape','graph','vector'].includes(item.type));}
+  function isTextBox(item){return item?.type==='text'&&!item.stickyNote;}
+  function resizable(item){return Boolean(isTextBox(item)||item&&['image','sticker','shape','graph','vector'].includes(item.type));}
   function selectionBounds(item){
     return (item.type==='sticker'&&CREATIVE.stickerSelectionBounds?.(item))||itemBounds(item);
   }
@@ -2165,6 +2174,7 @@
     const show=Boolean(!imageCropSession&&item&&globalThis.WindsLayers?.editable(page(),item)!==false&&['select','area'].includes(state.tool));
     const precision=show&&!group&&resizable(item);
     const math=precision&&item.type==='shape'&&CREATIVE.isMathShape(item.kind);
+    const textBox=precision&&isTextBox(item);
     const copied=globalThis.WindsClipboard?.hasCopy?.(workspaceId);
     $('selectionActions').hidden=!show&&(!copied||imageCropSession||$('editorView').hidden);
     for(const id of ['copySelected','cutSelected','selectionMore'])$(id).hidden=!show;
@@ -2177,7 +2187,8 @@
     $('clearAreaSelection').hidden=!show||!group;
     $('removeSelected').hidden=!show;
     $('selectionPrecision').hidden=!precision;
-    $('selectionHeightRow').hidden=!math;
+    $('selectionHeightRow').hidden=!(math||textBox);
+    if(!textBox)$('autoTextBoxHeight').hidden=$('textBoxOverflow').hidden=true;
     $('rotationControls').hidden=!precision||!CREATIVE.rotatable(item);
     const selected=show&&!group&&state.tool==='select'?item:null;
     globalThis.WindsGraph?.syncSelection(selected);
@@ -2185,10 +2196,21 @@
     globalThis.WindsStudy?.syncSelection(selected);
     positionRotationHandle(selected);
     if(!precision)return;
+    $('selectionSizeSummary').textContent=textBox?'Text box size':'Size and angle';
+    if(textBox){updateTextBoxSizeControls(item);return;}
     const bounds=itemBounds(item);
     $('selectedWidth').value=String(Math.round(bounds.w));
-    if(math)$('selectedHeight').value=String(Math.round(bounds.h));
+    if(math){$('selectedHeight').placeholder='';$('selectedHeight').value=String(Math.round(bounds.h));}
     $('selectedRotation').value=String(Math.round(CREATIVE.objectRotation(item)*10)/10);
+  }
+  function updateTextBoxSizeControls(item){
+    const {w,overflow}=textGeometry(item);
+    $('selectedWidth').value=String(Math.round(w));
+    const height=$('selectedHeight');
+    height.placeholder='Auto';
+    height.value=item.h==null?'':String(Math.round(item.h));
+    $('autoTextBoxHeight').hidden=item.h==null;
+    $('textBoxOverflow').hidden=!overflow;
   }
   function positionObjectOverlay(element,bounds,angle){
     Object.assign(element.style,{left:`${bounds.x/W*100}%`,top:`${bounds.y/H*100}%`,
@@ -2470,6 +2492,14 @@
     }
   }
   function resizeObject(item,newWidth,newHeight,corner='se',bounds=itemBounds(item)){
+    if(isTextBox(item)){
+      if(newWidth!==bounds.w)item.w=Math.max(16,Math.min(2200,newWidth));
+      if(newHeight===null)delete item.h;
+      else if(newHeight!==item.h)item.h=Math.max(16,Math.min(2200,newHeight));
+      if(corner.includes('w'))item.x=bounds.x+bounds.w-(item.w||480);
+      if(corner.includes('n'))item.y=bounds.y+bounds.h-textGeometry(item).h;
+      return;
+    }
     if(item.type==='sticker'&&CREATIVE.resizeSticker){
       Object.assign(item,CREATIVE.resizeSticker(item,newWidth,corner));
       return;
@@ -2494,18 +2524,28 @@
   function resizeSelectedToWidth(width){
     const item=page()?.items[state.selected];if(!resizable(item)||globalThis.WindsLayers?.editable(page(),item)===false)return;
     const bounds=itemBounds(item);
-    const height=item.type==='shape'&&CREATIVE.isMathShape(item.kind)?bounds.h:bounds.h*width/Math.max(1,bounds.w);
+    const height=isTextBox(item)?item.h??null:item.type==='shape'&&CREATIVE.isMathShape(item.kind)?bounds.h:bounds.h*width/Math.max(1,bounds.w);
     resizeSelectedDimensions(item,width,height,bounds);
   }
   function resizeSelectedDimensions(item,width,height,bounds){
-    if(!Number.isFinite(width)||!Number.isFinite(height)||state.drag||state.pendingInteractions){updateSelectionActions();return;}
+    if(!Number.isFinite(width)||!(Number.isFinite(height)||height===null&&isTextBox(item))||state.drag||state.pendingInteractions){updateSelectionActions();return;}
     const next={...item};resizeObject(next,width,height,'se',bounds);
     if(['x','y','w','h','size'].every(key=>item[key]===next[key])){updateSelectionActions();return;}
-    remember();Object.assign(item,next);
+    remember();
+    if(isTextBox(item))page().items[state.selected]=next;else Object.assign(item,next);
     renderCanvas();renderThumbs();scheduleSave();
   }
   function resizeDragPreview(drag,p){
     const original=drag.original;if(!resizable(original))return;
+    if(original.type==='text'){
+      const b=drag.bounds,corner=drag.corner,dx=p.x-drag.startX,dy=p.y-drag.startY;
+      const next={...original};
+      const width=b.w+(corner.includes('w')?-dx:dx);
+      const fixedHeight=original.h!=null||Math.abs(dy)*displayedPageScale(drag.rect)>=3;
+      const height=fixedHeight?b.h+(corner.includes('n')?-dy:dy):null;
+      resizeObject(next,width,height,corner,b);
+      return next;
+    }
     p=CREATIVE.objectPoint(original,p,true);
     const b=drag.bounds,corner=drag.corner;
     const anchorX=corner.includes('w')?b.x+b.w:b.x;
@@ -2602,11 +2642,11 @@
     if(!gesture.changed&&Math.hypot(gesture.dx,gesture.dy)*displayedPageScale(gesture.rect)<3)return;
     gesture.changed=true;queueSelectionTransform(gesture);
   }
-  function prepareSelectionRenderer(p,item){
+  function prepareSelectionRenderer(p,item,resizing=false){
     const engine=window.WindsSelectionPreview?.create({makeCanvas:()=>document.createElement('canvas'),
       background:(ctx,p)=>{drawTemplate(ctx,p.background?'blank':p.template||'ruled',pageDimensions(p));drawPdfBackground(ctx,p);},
       draw:drawItem,bounds:rotationPaintBounds,rotate:CREATIVE.rotateContext,rect:CREATIVE.objectRect});
-    return engine?.prepare(globalThis.WindsLayers?{...p,items:globalThis.WindsLayers.ordered(p)}:p,item,W,H)?engine:null;
+    return engine?.prepare(globalThis.WindsLayers?{...p,items:globalThis.WindsLayers.ordered(p)}:p,item,W,H,resizing)?engine:null;
   }
   function queueSelectionTransform(gesture){
     if(gesture.frame)return;
@@ -2618,13 +2658,15 @@
       if(gesture.changed){
         if(!gesture.prepared){
           gesture.prepared=true;
-          gesture.renderer=prepareSelectionRenderer(gesture.page,original);
+          gesture.renderer=prepareSelectionRenderer(gesture.page,original,gesture.kind==='resize');
         }
         const ctx=$('pageCanvas').getContext('2d');ctx.setTransform(RENDER_SCALE,0,0,RENDER_SCALE,0,0);
         if(!gesture.renderer?.paint(ctx,gesture.preview,gesture.dx,gesture.dy,gesture.kind==='resize'))paintSelectionFallback(ctx,gesture);
         gesture.painted=true;
       }
-      clearInk();drawSelection(inkContext());updateSelectionActions();
+      clearInk();drawSelection(inkContext());
+      if(gesture.kind==='resize'&&original.type==='text')updateTextBoxSizeControls(gesture.preview);
+      else updateSelectionActions();
     });
   }
   function paintSelectionFallback(ctx,gesture){
@@ -3598,6 +3640,7 @@
     precision.id='selectionPrecision';
     precision.hidden=true;
     const summary=document.createElement('summary');
+    summary.id='selectionSizeSummary';
     summary.textContent='Size and angle';
     const widthRow=document.createElement('div');
     widthRow.className='selection-width-row';
@@ -3606,7 +3649,7 @@
     heightRow.id='selectionHeightRow';
     heightRow.className='selection-width-row';
     heightRow.hidden=true;
-    heightRow.innerHTML='<label>Height <input id="selectedHeight" type="number" min="16" max="2200" step="1" aria-label="Selected object height"> <span>px</span></label>';
+    heightRow.innerHTML='<label>Height <input id="selectedHeight" type="number" min="16" max="2200" step="1" aria-label="Selected object height" aria-describedby="textBoxOverflow"> <span>px</span></label><button id="autoTextBoxHeight" type="button" hidden>Auto height</button><span id="textBoxOverflow" role="status" hidden>Text extends beyond the box</span>';
     precision.append(summary,widthRow,heightRow,$('rotationControls'));
 
     const clear=$('clearAreaSelection'),remove=$('removeSelected');
@@ -3857,9 +3900,20 @@
     $('selectedWidth').onchange=e=>resizeSelectedToWidth(e.target.valueAsNumber);
     $('selectedHeight').onchange=e=>{
       const item=editableSelection();
+      if(isTextBox(item)){
+        const field=e.target,bounds=itemBounds(item);
+        const h=field.value===''&&!field.validity.badInput?null:field.valueAsNumber;
+        resizeSelectedDimensions(item,bounds.w,h,bounds);return;
+      }
       if(item?.type!=='shape'||!CREATIVE.isMathShape(item.kind))return;
       const bounds=itemBounds(item);
       resizeSelectedDimensions(item,bounds.w,e.target.valueAsNumber,bounds);
+    };
+    $('autoTextBoxHeight').onclick=()=>{
+      const item=editableSelection();
+      if(!isTextBox(item))return;
+      const bounds=itemBounds(item);
+      resizeSelectedDimensions(item,bounds.w,null,bounds);
     };
     $('selectedRotation').onchange=e=>rotateSelectedTo(e.target.valueAsNumber);
     $('rotateSelectedLeft').onclick=()=>rotateSelectedTo(CREATIVE.objectRotation(page()?.items[state.selected])-90);
@@ -4326,7 +4380,7 @@
     const anchor=position||point({clientX:viewport.left+viewport.width*.5,clientY:viewport.top+viewport.height*.35},rect);
     const x=Math.max(16,Math.min(W-width-16,anchor.x-width/2+(position?0:offset))),y=Math.max(16,Math.min(H-height-16,anchor.y+(position?-height/2:offset)));
     if(globalThis.WindsLayers?.canDraw(page())===false)throw Error('Choose an unlocked, visible layer before pasting.');
-    const pasted=window.WindsClipboard.moveItems(items,x-left,y-top,uid);for(const item of pasted)globalThis.WindsLayers?.assign(item,page(),true);remember();page().items.push(...pasted);setTool('select');state.selected=page().items.length-1;scheduleSave();if(pasted.length>1)selectGroup(pasted);renderCanvas();renderThumbs();
+    const pasted=window.WindsClipboard.moveItems(items,x-left,y-top,uid);for(const item of pasted)globalThis.WindsLayers?.assign(item,page(),true);remember();page().items.push(...pasted);setTool('select',{repaint:false});state.selected=page().items.length-1;scheduleSave();if(pasted.length>1)selectGroup(pasted);renderCanvas();renderThumbs();
     for(const item of pasted)window.WindsLive?.append(notebook().id,page().id,item);
   }
   function initClipboard(){

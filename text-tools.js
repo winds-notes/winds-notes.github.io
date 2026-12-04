@@ -33,6 +33,7 @@
   function style(item={}){return {fontFamily:FONTS.some(f=>f.name===item.fontFamily)?item.fontFamily:'Arial',size:Math.max(1,Math.min(300,finite(item.size,20))),bold:item.bold===true,italic:item.italic===true,underline:item.underline===true,align:['left','center','right'].includes(item.align)?item.align:'left',lineHeight:Math.max(.8,Math.min(3,finite(item.lineHeight,1.42)))};}
   const stack=item=>FONTS.find(f=>f.name===style(item).fontFamily).stack;
   function font(item){const s=style(item);return `${s.italic?'italic ':''}${s.bold?'bold ':''}${s.size}px ${stack(s)}`;}
+  const graphemes=typeof Intl!=='undefined'&&Intl.Segmenter?new Intl.Segmenter(undefined,{granularity:'grapheme'}):null;
   function wrap(ctx,text,maxWidth){
     const lines=[];
     for(const para of String(text||'').split('\n')){
@@ -40,21 +41,56 @@
       for(const word of para.split(/\s+/)){
         if(ctx.measureText(word).width>maxWidth&&maxWidth>0){
           if(line){lines.push(line);line='';}
-          const chars=typeof Intl!=='undefined'&&Intl.Segmenter?[...new Intl.Segmenter(undefined,{granularity:'grapheme'}).segment(word)].map(part=>part.segment):Array.from(word);let start=0;
-          while(start<chars.length){let low=start+1,high=chars.length,best=low;while(low<=high){const middle=Math.floor((low+high)/2);if(ctx.measureText(chars.slice(start,middle).join('')).width<=maxWidth){best=middle;low=middle+1;}else high=middle-1;}const part=chars.slice(start,best).join('');start=best;if(start<chars.length)lines.push(part);else line=part;}
+          const chars=graphemes?[]:Array.from(word);
+          if(graphemes){for(const {segment} of graphemes.segment(word))chars.push(segment);}
+          let start=0;
+          while(start<chars.length){
+            const fits=end=>ctx.measureText(chars.slice(start,end).join('')).width<=maxWidth;
+            // Probe locally so wrapping a pasted URL does not repeatedly measure its entire suffix.
+            let best=start+1,high=Math.min(chars.length,start+2);
+            while(high>best&&fits(high)){best=high;high=Math.min(chars.length,start+2*(high-start));}
+            let low=best+1;
+            high--;
+            while(low<=high){
+              const middle=Math.floor((low+high)/2);
+              if(fits(middle)){best=middle;low=middle+1;}else high=middle-1;
+            }
+            const part=chars.slice(start,best).join('');
+            start=best;
+            if(start<chars.length)lines.push(part);else line=part;
+          }
         }else{const next=line?`${line} ${word}`:word;if(ctx.measureText(next).width>maxWidth&&line){lines.push(line);line=word;}else line=next;}
       }lines.push(line);
     }return lines;
   }
-  function layout(ctx,item){if(item.stickyNote)return noteLayout(ctx,item);const s=style(item);ctx.font=font(s);const lines=wrap(ctx,item.text,item.w||480);return {lines,h:Math.max(Math.max(1,lines.length)*s.size*s.lineHeight,(lines.length-1)*s.size*s.lineHeight+s.size*(s.underline?1.12:1.05)),style:s};}
+  const wrappedText=new WeakMap();
+  function layout(ctx,item){
+    if(item.stickyNote)return noteLayout(ctx,item);
+    const s=style(item),typeface=font(s),w=item.w||480;
+    ctx.font=typeface;
+    let cached=wrappedText.get(item);
+    if(!cached||cached.text!==item.text||cached.typeface!==typeface||cached.w!==w){
+      cached={text:item.text,typeface,w,lines:wrap(ctx,item.text,w)};
+      wrappedText.set(item,cached);
+    }
+    const {lines}=cached;
+    const contentHeight=Math.max(lines.length*s.size*s.lineHeight,(lines.length-1)*s.size*s.lineHeight+s.size*(s.underline?1.12:1.05));
+    const h=finite(item.h,contentHeight);
+    return {lines,w,h,overflow:h+0.01<contentHeight,style:s};
+  }
   function draw(ctx,item){
     if(item.stickyNote){drawNote(ctx,item);return;}
-    const {lines,style:s}=layout(ctx,item);ctx.fillStyle=item.color||'#2b2d4c';ctx.textBaseline='top';ctx.textAlign='left';
-    lines.forEach((line,index)=>{
-      const width=ctx.measureText(line).width,space=Math.max(0,(item.w||480)-width),x=item.x+(s.align==='center'?space/2:s.align==='right'?space:0),y=item.y+index*s.size*s.lineHeight;
+    const {lines,w,h,overflow,style:s}=layout(ctx,item);ctx.fillStyle=item.color||'#2b2d4c';ctx.textBaseline='top';ctx.textAlign='left';
+    if(overflow){ctx.save();ctx.beginPath();ctx.rect(item.x,item.y,w,h);ctx.clip();}
+    for(let index=0;index<lines.length;index++){
+      const line=lines[index],y=item.y+index*s.size*s.lineHeight;
+      if(overflow&&y>=item.y+h)break;
+      const width=s.underline||s.align!=='left'?ctx.measureText(line).width:0;
+      const space=Math.max(0,w-width),x=item.x+(s.align==='center'?space/2:s.align==='right'?space:0);
       ctx.fillText(line,x,y);
       if(s.underline&&line){ctx.strokeStyle=ctx.fillStyle;ctx.lineWidth=Math.max(1,s.size/18);ctx.beginPath();ctx.moveTo(x,y+s.size*1.08);ctx.lineTo(x+width,y+s.size*1.08);ctx.stroke();}
-    });
+    }
+    if(overflow)ctx.restore();
   }
   let api=null,current=null;
   const $=id=>document.getElementById(id);

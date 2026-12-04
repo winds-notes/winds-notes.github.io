@@ -429,6 +429,10 @@
 #selectionPrecision label{display:flex;align-items:center;gap:4px;white-space:nowrap;font-weight:700}
 #selectionPrecision input{width:58px;padding:5px 4px;border:1px solid #e0e2ee;border-radius:7px;text-align:right;color:#34344a}
 #selectionPrecision button{display:grid;place-items:center;width:31px;min-width:31px;height:31px;padding:0;border:1px solid #e5e4f1;border-radius:7px;background:#f5f4fc;color:#5143a0}
+#selectionHeightRow{flex-wrap:wrap}
+#selectionPrecision #autoTextBoxHeight{width:auto;padding:0 8px;font-size:11px;font-weight:700}
+#autoTextBoxHeight[hidden],#textBoxOverflow[hidden]{display:none!important}
+#textBoxOverflow{flex-basis:100%}
 #moreMenu #removeSelected{color:#a53753}
 
 /* Artist cards preview the real material without changing the toolbar layout. */
